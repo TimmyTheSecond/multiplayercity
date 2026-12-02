@@ -353,6 +353,7 @@ MultiplayerLobby.prototype.inviteCurrentGame = function() {
   this.startMap = this.game.gameMap;
   this.players = [{id: this.playerId, name: this.name, color: COLORS[0], population: 0, score: 0, cityClass: 'VILLAGE'}];
   this._openChannel();
+  this._attachGame(this.game);
   this._showInvitePanel();
   this._notify('Your city is ready for friends to join using the code ' + this.room + '.');
 };
