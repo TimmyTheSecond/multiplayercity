@@ -518,6 +518,7 @@ Game.prototype.handleTool = function(data) {
 
   // do it!
   tool.doTool(tileCoords.x, tileCoords.y, this.simulation.blockMaps);
+  window.micropolisHasUnsavedChanges = true;
 
   tool.modifyIfEnoughFunding(budget);
   switch (tool.result) {
