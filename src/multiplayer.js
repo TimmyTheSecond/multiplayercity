@@ -130,7 +130,7 @@ MultiplayerLobby.prototype._updateOptions = function() {
   document.getElementById('lobbyCodeRow').classList.toggle('hidden', !joining);
   document.getElementById('multiplayerModeOptions').classList.toggle('hidden', joining);
   document.getElementById('versusOptions').classList.toggle('hidden', !versus);
-  document.getElementById('timeLimitRow').classList.toggle('hidden', !versus || !['money', 'population'].includes(document.querySelector('input[name="versusGoal"]:checked').value));
+  document.getElementById('timeLimitRow').classList.toggle('hidden', !versus || !['population'].includes(document.querySelector('input[name="versusGoal"]:checked').value));
   document.getElementById('startMultiplayer').textContent = joining ? 'Join lobby' : 'Create lobby';
 };
 
@@ -493,7 +493,7 @@ MultiplayerLobby.prototype._attachGame = function(game) {
   this._fillDisasterTargets();
   this._applyPermissions();
   this._renderStandings();
-  if (this.mode === 'versus' && (this.goal === 'money' || this.goal === 'population')) this._startCountdown();
+  if (this.mode === 'versus' && this.goal === 'population') this._startCountdown();
   this.progressTimer = window.setInterval(this._sendProgress.bind(this), 1000);
 };
 
@@ -578,9 +578,8 @@ MultiplayerLobby.prototype._renderStandings = function() {
   if (!target) return;
   target.innerHTML = this.players.map(function(player) {
     var population = Number(player.population || 0);
-    var funds = Number(player.funds || 0);
-    var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : this.goal === 'money' ? Math.max(0, Math.min(100, funds / 100000 * 100)) : Math.max(0, Math.min(100, population / 10000 * 100));
-    var stat = this.goal === 'money' ? 'Money $' + funds.toLocaleString() : 'Population ' + population.toLocaleString();
+    var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : Math.max(0, Math.min(100, population / 10000 * 100));
+    var stat = 'Population ' + population.toLocaleString();
     return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
   }, this).join('');
 };
@@ -635,8 +634,8 @@ MultiplayerLobby.prototype._startCountdown = function() {
       window.clearInterval(self.countdown);
       if (self.isHost) {
         var winner = self.players.slice().sort(function(a, b) {
-          var aValue = self.goal === 'money' ? Number(a.funds || 0) : Number(a.population || 0);
-          var bValue = self.goal === 'money' ? Number(b.funds || 0) : Number(b.population || 0);
+          var aValue = Number(a.population || 0);
+          var bValue = Number(b.population || 0);
           return bValue - aValue;
         })[0];
         if (winner) self._announceWinner(winner.name);
