@@ -1,9 +1,7 @@
 /* Multiplayer support for the modified city simulator.
  *
- * The static GitHub Pages build has no matchmaking service. This lightweight
- * transport uses BroadcastChannel and is intentionally limited to tabs/windows
- * on the same origin and browser profile. A hosted WebSocket/WebRTC signaling
- * service is required for players on different devices or networks.
+ * GitHub Pages serves the website. Cloudflare Workers + Durable Objects provide
+ * the shared WebSocket channels used for online rooms and matchmaking.
  */
 import * as Messages from './messages.ts';
 
@@ -14,11 +12,51 @@ var ROOM_PREFIX = 'multiplayercity-room-v1-';
 var COLORS = ['#e63946', '#4361ee', '#2a9d8f', '#f4a261'];
 var GOAL_POPULATION = {town: 2001, city: 10001};
 
+var WORKER_SOCKET_URL = 'wss://multiplayersystems.joethecoolest12.workers.dev/channel';
+
+function WorkerChannel(name) {
+  this.name = name;
+  this.onmessage = null;
+  this.closed = false;
+  this.queue = [];
+  var url = new URL(WORKER_SOCKET_URL);
+  url.searchParams.set('name', name);
+  this.socket = new WebSocket(url.toString());
+  var self = this;
+  this.socket.addEventListener('open', function() {
+    while (!self.closed && self.queue.length && self.socket.readyState === WebSocket.OPEN) {
+      self.socket.send(self.queue.shift());
+    }
+  });
+  this.socket.addEventListener('message', function(event) {
+    var data;
+    try { data = JSON.parse(event.data); }
+    catch (error) { return; }
+    if (typeof self.onmessage === 'function') self.onmessage({data: data});
+  });
+  this.socket.addEventListener('close', function() {
+    self.closed = true;
+  });
+}
+WorkerChannel.prototype.postMessage = function(data) {
+  if (this.closed) return;
+  var payload = JSON.stringify(data);
+  if (this.socket.readyState === WebSocket.OPEN) this.socket.send(payload);
+  else if (this.socket.readyState === WebSocket.CONNECTING) this.queue.push(payload);
+};
+WorkerChannel.prototype.close = function() {
+  this.closed = true;
+  this.queue.length = 0;
+  if (this.socket && this.socket.readyState < WebSocket.CLOSING) this.socket.close();
+};
+
 function createChannel(name) {
   var hostname = window.location.hostname;
-  var privateHost = hostname.indexOf('10.') === 0 || hostname.indexOf('192.168.') === 0 || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(hostname);
+  var privateHost = hostname.indexOf('10.') === 0 || hostname.indexOf('192.168.') === 0 || /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(hostname);
   var localHttp = window.location.protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1' || privateHost);
-  return localHttp ? new LanChannel(name) : new BroadcastChannel(name);
+  if (localHttp && privateHost) return new LanChannel(name);
+  if (window.location.protocol === 'https:') return new WorkerChannel(name);
+  return new BroadcastChannel(name);
 }
 
 function LanChannel(name) {
@@ -139,7 +177,7 @@ MultiplayerLobby.prototype._createRoom = function() {
   this._openChannel();
   this._publishRoom();
   this._showLobby();
-  this._status('Lobby created. Share code ' + this.room + ' with up to three friends on this local network.');
+  this._status('Lobby created. Share code ' + this.room + ' with up to three friends online.');
 };
 
 MultiplayerLobby.prototype._joinRoom = function(code) {
@@ -152,13 +190,13 @@ MultiplayerLobby.prototype._joinRoom = function(code) {
   this._status('Requesting to join lobby ' + code + '…');
   var self = this;
   window.setTimeout(function() {
-    if (!self.players.length) self._status('No host answered. Check the code and make sure the host lobby is open in this browser.');
+    if (!self.players.length) self._status('No host answered. Check the code and make sure the host lobby is still open.');
   }, 1300);
 };
 
 MultiplayerLobby.prototype._findRandomRoom = function() {
   var self = this;
-  this._status('Looking for an open lobby on this local network…');
+  this._status('Looking for an open online lobby…');
   try { this.directory = createChannel(DIRECTORY_CHANNEL); }
   catch (e) { return this._status('This browser does not support multiplayer lobby discovery.'); }
   this.directory.onmessage = function(event) {
@@ -185,7 +223,7 @@ MultiplayerLobby.prototype._openChannel = function() {
   catch (e) { this._status('This browser does not support multiplayer rooms.'); return; }
   this.channel.onmessage = this._onMessage.bind(this);
   if (this.isHost) {
-    this.directory = new BroadcastChannel(DIRECTORY_CHANNEL);
+    this.directory = createChannel(DIRECTORY_CHANNEL);
     this.directory.onmessage = function(event) {
       if (event.data && event.data.type === 'find' && this.players.length < MAX_PLAYERS && event.data.mode === this.mode)
         this.directory.postMessage({type: 'open', code: this.room, count: this.players.length, hostId: this.playerId, expires: Date.now() + 5000});
