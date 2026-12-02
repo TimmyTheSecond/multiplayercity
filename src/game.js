@@ -161,8 +161,8 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
   var openSettingsWindow = makeWindowOpenHandler('settings', function() {
     return [{autoBudget: this.simulation.budget.autoBudget, autoBulldoze: BaseTool.getAutoBulldoze(),
              speed: this.defaultSpeed, disasters: this.simulation.disasterManager.disastersEnabled,
-             cityName: this.name, sharedMode: !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && this.multiplayerLobby.isHost),
-             multiplayerActive: !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode !== 'singleplayer'),
+             cityName: this.name, sharedMode: !!(this.multiplayerLobby && this.multiplayerLobby.mode === 'cooperate' && this.multiplayerLobby.isHost),
+             multiplayerActive: !!(this.multiplayerLobby && this.multiplayerLobby.mode !== 'singleplayer'),
              playerName: this.multiplayerLobby ? this.multiplayerLobby.name : ''}];
   }.bind(this));
   this.handleSettingsRequest = function() {
@@ -410,6 +410,7 @@ Game.prototype.handleSettingsWindowClosure = function(actions) {
           this.name = String(a.data || '').trim().slice(0, 24) || this.name;
           var nameElement = document.getElementById('name');
           if (nameElement) nameElement.textContent = this.name;
+          this.multiplayerLobby._send({type: 'city-name', name: this.name});
           this.multiplayerLobby._sendSharedState();
         }
         break;
