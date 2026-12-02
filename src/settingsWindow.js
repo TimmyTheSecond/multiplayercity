@@ -80,11 +80,23 @@ var submit = function(e) {
     shouldEnableDisasters = false;
   actions.push({action: SettingsWindow.DISASTERS_CHANGED, data: shouldEnableDisasters});
 
+  var cityNameField = $('#sharedCityName');
+  if (cityNameField.length && !cityNameField.closest('.hidden').length) {
+    var cityName = String(cityNameField.val() || '').trim();
+    if (cityName) actions.push({action: SettingsWindow.CITY_NAME, data: cityName.slice(0, 24)});
+  }
+
   this.close(actions);
 };
 
 
 SettingsWindow.prototype.open = function(settingsData) {
+  var sharedNameRow = $('#sharedCityNameRow');
+  if (sharedNameRow.length) {
+    sharedNameRow.toggleClass('hidden', !settingsData.sharedMode);
+    $('#sharedCityName').val(settingsData.cityName || '');
+  }
+
   if (settingsData.autoBudget)
     $(autoBudgetYesID).prop('checked', true);
   else
@@ -125,6 +137,7 @@ defineAction('AUTOBUDGET');
 defineAction('AUTOBULLDOZE');
 defineAction('SPEED');
 defineAction('DISASTERS_CHANGED');
+defineAction('CITY_NAME');
 
 
 export { SettingsWindow };
