@@ -262,6 +262,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
 
   if (message.type === 'cursor' && this.mode === 'cooperate') { this._renderCursor(message); return; }
   if (message.type === 'action' && this.mode === 'cooperate') { this._applyAction(message); return; }
+  if (message.type === 'shared-state' && this.mode === 'cooperate' && !this.isHost) { this._applySharedState(message); return; }
 
   if (message.type === 'progress') {
     var player = this.players.find(function(entry) { return entry.id === message.id; });
@@ -339,10 +340,12 @@ MultiplayerLobby.prototype._applyPermissions = function() {
   var disaster = document.getElementById('disasterRequest');
   if (budget) {
     budget.disabled = guest;
+    budget.removeAttribute('aria-disabled');
     budget.title = guest ? 'Only the host can edit the budget.' : '';
   }
   if (settings) {
     settings.disabled = guest;
+    settings.removeAttribute('aria-disabled');
     settings.title = guest ? 'Only the host can change settings.' : '';
   }
   if (pause) {
@@ -495,6 +498,10 @@ MultiplayerLobby.prototype._attachGame = function(game) {
   this._renderStandings();
   if (this.mode === 'versus' && this.goal === 'population') this._startCountdown();
   this.progressTimer = window.setInterval(this._sendProgress.bind(this), 1000);
+  if (this.mode === 'cooperate' && this.isHost) {
+    this._sendSharedState();
+    this.sharedStateTimer = window.setInterval(this._sendSharedState.bind(this), 1200);
+  }
 };
 
 MultiplayerLobby.prototype._myColor = function() {
@@ -561,6 +568,42 @@ MultiplayerLobby.prototype._applyAction = function(message) {
   tool.modifyIfEnoughFunding(this.game.simulation.budget);
 };
 
+MultiplayerLobby.prototype._sendSharedState = function() {
+  if (!this.isHost || !this.started || this.mode !== 'cooperate' || !this.game || !this.channel) return;
+  var state = {name: this.game.name, defaultSpeed: this.game.defaultSpeed, disastersEnabled: this.game.simulation.disasterManager.disastersEnabled};
+  this.game.simulation.save(state);
+  this._send({type: 'shared-state', state: state, sentAt: Date.now()});
+};
+
+MultiplayerLobby.prototype._applySharedState = function(message) {
+  if (!this.game || !message.state || !message.state._cityTime) return;
+  if (message.sentAt && message.sentAt <= (this.lastSharedStateAt || 0)) return;
+  this.lastSharedStateAt = message.sentAt || Date.now();
+  var state = message.state;
+  try {
+    this.game.simulation.load(state);
+    this.game.name = state.name || this.game.name;
+    if (state.defaultSpeed !== undefined) {
+      this.game.defaultSpeed = state.defaultSpeed;
+      this.game.simulation.setSpeed(state.defaultSpeed);
+    }
+    if (state.disastersEnabled !== undefined) this.game.simulation.disasterManager.disastersEnabled = state.disastersEnabled;
+    var evaluation = this.game.simulation.evaluation;
+    var budget = this.game.simulation.budget;
+    var date = this.game.simulation.getDate();
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var setText = function(id, value) { var element = document.getElementById(id); if (element) element.textContent = value; };
+    setText('population', Number(evaluation.cityPop || 0).toLocaleString());
+    setText('score', Number(evaluation.cityScore || 0).toLocaleString());
+    setText('funds', Number(budget.totalFunds || 0).toLocaleString());
+    setText('cclass', evaluation.cityClass || 'VILLAGE');
+    setText('date', (months[date.month] || '') + ' ' + date.year);
+    setText('name', this.game.name);
+  } catch (error) {
+    console.warn('Could not apply shared city state:', error);
+  }
+};
+
 MultiplayerLobby.prototype._sendProgress = function() {
   if (!this.game || !this.channel) return;
   var evaluation = this.game.simulation.evaluation;
@@ -606,6 +649,7 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   this.roundEnded = true;
   if (this.countdown) window.clearInterval(this.countdown);
   if (this.progressTimer) window.clearInterval(this.progressTimer);
+  if (this.sharedStateTimer) window.clearInterval(this.sharedStateTimer);
   var sidebar = document.getElementById('disasterSidebar');
   if (sidebar) sidebar.classList.add('hidden');
   var result = document.getElementById('multiplayerResult');
