@@ -1,0 +1,44 @@
+name: Build and deploy multiplayer website
+
+on:
+  push:
+    branches:
+      - copilot/add-multiplayer-modes
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: multiplayer-pages-deployment
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out multiplayer branch
+        uses: actions/checkout@v4
+        with:
+          ref: copilot/add-multiplayer-modes
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build website
+        run: npm run build
+
+      - name: Publish built website to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./dist
+          commit_message: "Deploy multiplayer website from ${{ github.sha }}"
