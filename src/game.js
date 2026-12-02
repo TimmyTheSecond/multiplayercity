@@ -294,8 +294,20 @@ Game.prototype.onDateChange = function(date) {
 };
 
 
+Game.prototype._isMultiplayerGuest = function() {
+  return !!(this.multiplayerLobby && this.multiplayerLobby.started && !this.multiplayerLobby.isHost);
+};
+
+Game.prototype._isVersusGame = function() {
+  return !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'versus');
+};
+
 Game.prototype.handleDisasterWindowClosure = function(request) {
   this.dialogOpen = false;
+  if (this._isMultiplayerGuest() || this._isVersusGame()) {
+    this._notificationBar.news({subject: Messages.WELCOME, message: 'Disasters must be launched against an opponent from the Versus panel.'});
+    return;
+  }
 
   if (request === DisasterWindow.DISASTER_NONE)
     return;
@@ -329,6 +341,7 @@ Game.prototype.handleDisasterWindowClosure = function(request) {
 
 Game.prototype.handleSettingsWindowClosure = function(actions) {
   this.dialogOpen = false;
+  if (this._isMultiplayerGuest()) return;
 
   for (var i = 0, l = actions.length; i < l; i++) {
     var a = actions[i];
@@ -396,6 +409,7 @@ Game.prototype.handleScreenshotWindowClosure = function(action) {
 
 Game.prototype.handleBudgetWindowClosure = function(data) {
   this.dialogOpen = false;
+  if (this._isMultiplayerGuest() && !this.simNeededBudget) return;
 
   if (!data.cancelled) {
     this.simulation.budget.roadPercent = data.roadPercent / 100;
@@ -435,12 +449,44 @@ var makeWindowOpenHandler = function(winName, customFn) {
 
 
 Game.prototype.handleDebugRequest = makeWindowOpenHandler('debug');
-Game.prototype.handleDisasterRequest = makeWindowOpenHandler('disaster');
+Game.prototype.handleDisasterRequest = function() {
+  if (this._isMultiplayerGuest() || this._isVersusGame()) {
+    if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
+    return;
+  }
+  makeWindowOpenHandler('disaster').call(this);
+};
 Game.prototype.handleQueryRequest = makeWindowOpenHandler('query');
 Game.prototype.handleScreenshotRequest = makeWindowOpenHandler('screenshot');
 
 
+Game.prototype.handleBudgetRequest = function() {
+  if (this._isMultiplayerGuest() && !this.simNeededBudget) {
+    if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
+    return;
+  }
+  makeWindowOpenHandler('budget', function() {
+    var budgetData = {
+      roadMaintenanceBudget: this.simulation.budget.roadMaintenanceBudget,
+      roadRate: Math.floor(this.simulation.budget.roadPercent * 100),
+      fireMaintenanceBudget: this.simulation.budget.fireMaintenanceBudget,
+      fireRate: Math.floor(this.simulation.budget.firePercent * 100),
+      policeMaintenanceBudget: this.simulation.budget.policeMaintenanceBudget,
+      policeRate: Math.floor(this.simulation.budget.policePercent * 100),
+      taxRate: this.simulation.budget.cityTax,
+      totalFunds: this.simulation.budget.totalFunds,
+      taxesCollected: this.simulation.budget.taxFund
+    };
+    return [budgetData];
+  }).call(this);
+};
+
 Game.prototype.handleMandatoryBudget = function() {
+  if (this._isMultiplayerGuest()) {
+    this.simulation.budget.doBudgetWindow();
+    this.simNeededBudget = false;
+    return;
+  }
   this.simNeededBudget = true;
   this.handleBudgetRequest();
 };
@@ -489,6 +535,7 @@ Game.prototype.handleSave = function() {
 
 
 Game.prototype.handlePause = function() {
+  if (this._isMultiplayerGuest()) return;
   // XXX Currently only offer pause and run to the user
   // No real difference among the speeds until we optimise
   // the sim
