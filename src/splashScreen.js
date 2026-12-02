@@ -113,6 +113,7 @@ var handleLoad = function(e) {
 
   // Launch
   var g = new Game(savedGame, this.tileSet, this.snowTileSet, this.spriteSheet, Simulation.LEVEL_EASY, name);
+  this.multiplayerLobby.setGame(g);
 };
 
 
@@ -157,6 +158,7 @@ var play = function(e) {
 
   // Launch a new game
   var g = new Game(this.map, this.tileSet, this.snowTileSet, this.spriteSheet, difficulty, name);
+  this.multiplayerLobby.setGame(g);
 };
 
 
