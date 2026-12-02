@@ -607,6 +607,8 @@ MultiplayerLobby.prototype._sendSharedState = function() {
   this.game.simulation.save(state);
   state.cityPop = this.game.simulation.evaluation.cityPop;
   state.cityClass = this.game.simulation.evaluation.cityClass;
+  state.cityScore = this.game.simulation.evaluation.cityScore;
+  state.cityScoreDelta = this.game.simulation.evaluation.cityScoreDelta;
   this._send({type: 'shared-state', state: state, sentAt: Date.now()});
 };
 
@@ -619,6 +621,8 @@ MultiplayerLobby.prototype._applySharedState = function(message) {
     this.game.simulation.load(state);
     var evaluation = this.game.simulation.evaluation;
     if (Number.isFinite(Number(state.cityPop))) evaluation.cityPop = Number(state.cityPop);
+    if (Number.isFinite(Number(state.cityScore))) evaluation.cityScore = Number(state.cityScore);
+    if (Number.isFinite(Number(state.cityScoreDelta))) evaluation.cityScoreDelta = Number(state.cityScoreDelta);
     if (state.cityClass) {
       evaluation.cityClass = state.cityClass;
       evaluation.cityClassLast = state.cityClass;
