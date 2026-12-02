@@ -580,7 +580,7 @@ MultiplayerLobby.prototype._renderStandings = function() {
     var population = Number(player.population || 0);
     var funds = Number(player.funds || 0);
     var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : this.goal === 'money' ? Math.max(0, Math.min(100, funds / 100000 * 100)) : Math.max(0, Math.min(100, population / 10000 * 100));
-    var stat = this.goal === 'money' ? 'Money 
+    var stat = this.goal === 'money' ? 'Money $' + funds.toLocaleString() : 'Population ' + population.toLocaleString();
     return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
   }, this).join('');
 };
@@ -639,137 +639,6 @@ MultiplayerLobby.prototype._startCountdown = function() {
           var bValue = self.goal === 'money' ? Number(b.funds || 0) : Number(b.population || 0);
           return bValue - aValue;
         })[0];
-        if (winner) self._announceWinner(winner.name);
-      }
-      return;
-    }
-    remaining--;
-  };
-  update();
-  this.countdown = window.setInterval(update, 1000);
-};
-
-MultiplayerLobby.prototype._fillDisasterTargets = function() {
-  var select = document.getElementById('disasterTarget');
-  if (!select) return;
-  select.innerHTML = '';
-  this.players.filter(function(player) { return player.id !== this.playerId; }, this).forEach(function(player) {
-    var option = document.createElement('option');
-    option.value = player.id;
-    option.textContent = player.name;
-    select.appendChild(option);
-  });
-};
-
-MultiplayerLobby.prototype._sendDisaster = function(disaster) {
-  if (!this.game || this.mode !== 'versus' || this.roundEnded) return;
-  var target = document.getElementById('disasterTarget').value;
-  var opponent = this.players.find(function(player) { return player.id === target && player.id !== this.playerId; }, this);
-  if (!target || !opponent) return this._notify('Choose an opponent. You cannot target your own city.');
-  var budget = this.game.simulation.budget;
-  if (budget.totalFunds < 10000) {
-    return this._notify('Not enough money for ' + disaster + '. It costs $10,000; you only have $' + budget.totalFunds.toLocaleString() + '.');
-  }
-  budget.spend(10000);
-  this._send({type: 'disaster', target: target, disaster: disaster});
-  this._notify(disaster + ' sent for $10,000.');
-};
-MultiplayerLobby.prototype._applyDisaster = function(disaster, local) {
-  if (!this.game) return;
-  var simulation = this.game.simulation;
-  switch (disaster) {
-    case 'Monster': simulation.spriteManager.makeMonster(); break;
-    case 'Fire': simulation.disasterManager.makeFire(); break;
-    case 'Flood': simulation.disasterManager.makeFlood(); break;
-    case 'Crash': simulation.disasterManager.makeCrash(); break;
-    case 'Meltdown': simulation.disasterManager.makeMeltdown(); break;
-    case 'Tornado': simulation.spriteManager.makeTornado(); break;
-  }
-  if (local) this._status('Disaster ' + disaster + ' created.');
-};
-
-MultiplayerLobby.prototype.leave = function(announce) {
-  announce = announce !== false;
-  if (announce && this.channel) this._send({type: 'player-left', id: this.playerId});
-  if (this.channel) this.channel.close();
-  this.channel = null;
-  if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
-  if (this.progressTimer) window.clearInterval(this.progressTimer);
-  if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
-  if (this.remoteCursorRefreshTimer) window.clearInterval(this.remoteCursorRefreshTimer);
-  if (this.countdown) window.clearInterval(this.countdown);
-  if (this._pointerMove) {
-    var canvas = document.getElementById('MicropolisCanvas');
-    if (canvas) canvas.removeEventListener('pointermove', this._pointerMove);
-  }
-  if (this._positionCursorLayer) {
-    window.removeEventListener('resize', this._positionCursorLayer);
-    window.removeEventListener('scroll', this._positionCursorLayer, true);
-  }
-  if (this.cursorLayer && this.cursorLayer.parentNode) this.cursorLayer.parentNode.removeChild(this.cursorLayer);
-  document.getElementById('lobbyPanel').classList.add('hidden');
-  document.getElementById('competitiveStatus').classList.add('hidden');
-  document.getElementById('disasterSidebar').classList.add('hidden');
-  document.getElementById('multiplayerMenu').classList.remove('hidden');
-  this.started = false;
-};
-
-export { MultiplayerLobby };
- + funds.toLocaleString() : 'Population ' + population.toLocaleString();
-    return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
-  }, this).join('');
-};
-
-MultiplayerLobby.prototype._checkGoal = function(message) {
-  if (this.mode !== 'versus' || !message.progress || !this.isHost || this.roundEnded) return;
-  if (message.progress.bankrupt) {
-    var opponent = this.players.find(function(player) { return player.id !== message.id; });
-    if (opponent) this._announceWinner(opponent.name, 'bankruptcy', message.name);
-    return;
-  }
-  var won = this.goal === 'town' ? message.progress.population >= GOAL_POPULATION.town : this.goal === 'city' ? message.progress.population >= GOAL_POPULATION.city : false;
-  if (won) this._announceWinner(message.name, 'goal', '');
-};
-
-MultiplayerLobby.prototype._announceWinner = function(name, reason, loser) {
-  if (this.roundEnded) return;
-  this._send({type: 'winner', name: name, reason: reason || 'goal', loser: loser || ''});
-  this._endRound(name, reason || 'goal', loser || '');
-};
-
-MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
-  if (this.roundEnded) return;
-  this.roundEnded = true;
-  if (this.countdown) window.clearInterval(this.countdown);
-  if (this.progressTimer) window.clearInterval(this.progressTimer);
-  var sidebar = document.getElementById('disasterSidebar');
-  if (sidebar) sidebar.classList.add('hidden');
-  var result = document.getElementById('multiplayerResult');
-  if (result) {
-    var text = name + ' wins!';
-    if (reason === 'bankruptcy') text = loser + ' went bankrupt. ' + loser + ' lost — ' + name + ' wins!';
-    else if (reason === 'forfeit') text = loser + ' left the Versus game. ' + name + ' wins automatically!';
-    else if (reason === 'goal') text = name + ' wins the race!';
-    result.textContent = text;
-    result.classList.remove('hidden');
-  }
-  if (name === this.name && loser !== this.name) this._notify('You win! ' + (reason === 'forfeit' ? 'Your opponent left.' : ''));
-  else if (loser === this.name) this._notify('You lost. ' + (reason === 'bankruptcy' ? 'Your city went bankrupt.' : ''));
-  else this._notify((loser ? loser + ' lost. ' : '') + name + ' wins!');
-};
-
-MultiplayerLobby.prototype._startCountdown = function() {
-  var remaining = this.timeLimit;
-  var self = this;
-  var output = document.getElementById('competitiveTimer');
-  var update = function() {
-    var minutes = Math.floor(remaining / 60);
-    var seconds = remaining % 60;
-    output.textContent = 'Time left: ' + minutes + ':' + String(seconds).padStart(2, '0');
-    if (remaining <= 0) {
-      window.clearInterval(self.countdown);
-      if (self.isHost) {
-        var winner = self.players.slice().sort(function(a, b) { return (b.score || 0) - (a.score || 0); })[0];
         if (winner) self._announceWinner(winner.name);
       }
       return;
