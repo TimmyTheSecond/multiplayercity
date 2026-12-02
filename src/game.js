@@ -140,7 +140,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
       this._notifyPermissionDenied('Only the host can edit the budget.');
       return;
     }
-    openBudgetWindow();
+    openBudgetWindow.call(this);
   }.bind(this);
 
   this.budgetWindow = new BudgetWindow(opacityLayerID, 'budget');
@@ -168,7 +168,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
       this._notifyPermissionDenied('Only the host can change game settings.');
       return;
     }
-    openSettingsWindow();
+    openSettingsWindow.call(this);
   }.bind(this);
   this.settingsWindow = new SettingsWindow(opacityLayerID, 'settingsWindow');
   this.settingsWindow.addEventListener(Messages.SETTINGS_WINDOW_CLOSED, this.handleSettingsWindowClosure.bind(this));
