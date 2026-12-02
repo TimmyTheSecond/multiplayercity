@@ -135,7 +135,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
   }.bind(this));
   this.handleBudgetRequest = function() {
     if (this._isMultiplayerGuest() && !this.simNeededBudget) {
-      if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
+      this._notifyPermissionDenied('Only the host can edit the budget.');
       return;
     }
     openBudgetWindow();
@@ -162,7 +162,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
   }.bind(this));
   this.handleSettingsRequest = function() {
     if (this._isMultiplayerGuest()) {
-      if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
+      this._notifyPermissionDenied('Only the host can change game settings.');
       return;
     }
     openSettingsWindow();
@@ -315,6 +315,14 @@ Game.prototype._isVersusGame = function() {
   return !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'versus');
 };
 
+Game.prototype._notifyPermissionDenied = function(message) {
+  if (this.multiplayerLobby && this.multiplayerLobby._notify) {
+    this.multiplayerLobby._notify(message);
+  } else if (this._notificationBar) {
+    this._notificationBar.news({subject: Messages.WELCOME});
+  }
+};
+
 Game.prototype.handleDisasterWindowClosure = function(request) {
   this.dialogOpen = false;
   if (this._isMultiplayerGuest() || this._isVersusGame()) {
@@ -354,7 +362,10 @@ Game.prototype.handleDisasterWindowClosure = function(request) {
 
 Game.prototype.handleSettingsWindowClosure = function(actions) {
   this.dialogOpen = false;
-  if (this._isMultiplayerGuest()) return;
+  if (this._isMultiplayerGuest()) {
+    this._notifyPermissionDenied('Only the host can change game settings.');
+    return;
+  }
 
   for (var i = 0, l = actions.length; i < l; i++) {
     var a = actions[i];
@@ -422,7 +433,10 @@ Game.prototype.handleScreenshotWindowClosure = function(action) {
 
 Game.prototype.handleBudgetWindowClosure = function(data) {
   this.dialogOpen = false;
-  if (this._isMultiplayerGuest() && !this.simNeededBudget) return;
+  if (this._isMultiplayerGuest() && !this.simNeededBudget) {
+    this._notifyPermissionDenied('Only the host can edit the budget.');
+    return;
+  }
 
   if (!data.cancelled) {
     this.simulation.budget.roadPercent = data.roadPercent / 100;
@@ -464,7 +478,7 @@ var makeWindowOpenHandler = function(winName, customFn) {
 Game.prototype.handleDebugRequest = makeWindowOpenHandler('debug');
 Game.prototype.handleDisasterRequest = function() {
   if (this._isMultiplayerGuest() || this._isVersusGame()) {
-    if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
+    this._notifyPermissionDenied(this._isVersusGame() ? 'In Versus, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
   }
   makeWindowOpenHandler('disaster').call(this);
@@ -548,7 +562,11 @@ Game.prototype.handleSave = function() {
 
 
 Game.prototype.handlePause = function() {
-  if (this._isMultiplayerGuest()) return;
+  if (this._isMultiplayerGuest()) {
+    $('#pauseRequest').text('Pause');
+    this._notifyPermissionDenied('Only the host can pause the game.');
+    return;
+  }
   // XXX Currently only offer pause and run to the user
   // No real difference among the speeds until we optimise
   // the sim
