@@ -343,6 +343,11 @@ Game.prototype.handleDisasterWindowClosure = function(request) {
   if (request === DisasterWindow.DISASTER_NONE)
     return;
 
+  if (this._isCooperativeGame() && this.multiplayerLobby) {
+    this.multiplayerLobby.requestSharedDisaster(request);
+    return;
+  }
+
   switch (request) {
     case DisasterWindow.DISASTER_MONSTER:
       this.simulation.spriteManager.makeMonster();
