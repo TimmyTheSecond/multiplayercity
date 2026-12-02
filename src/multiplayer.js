@@ -334,28 +334,30 @@ MultiplayerLobby.prototype.setMap = function(map) { this.startMap = map; };
 MultiplayerLobby.prototype._applyPermissions = function() {
   var active = !!(this.started && this.channel);
   var guest = active && !this.isHost;
+  var cooperative = active && this.mode === 'cooperate';
+  var restrictGuestControls = guest && !cooperative;
   var budget = document.getElementById('budgetRequest');
   var settings = document.getElementById('settingsRequest');
   var pause = document.getElementById('pauseRequest');
   var disaster = document.getElementById('disasterRequest');
   if (budget) {
-    budget.disabled = guest;
+    budget.disabled = restrictGuestControls;
     budget.removeAttribute('aria-disabled');
-    budget.title = guest ? 'Only the host can edit the budget.' : '';
+    budget.title = restrictGuestControls ? 'Only the host can edit the budget.' : '';
   }
   if (settings) {
-    settings.disabled = guest;
+    settings.disabled = restrictGuestControls;
     settings.removeAttribute('aria-disabled');
-    settings.title = guest ? 'Only the host can change settings.' : '';
+    settings.title = restrictGuestControls ? 'Only the host can change settings.' : '';
   }
   if (pause) {
     pause.disabled = guest;
     pause.title = guest ? 'Only the host can pause the game.' : '';
   }
   if (disaster) {
-    var blocked = active && (guest || this.mode === 'versus');
+    var blocked = active && this.mode === 'versus';
     disaster.disabled = blocked;
-    disaster.title = blocked ? (this.mode === 'versus' ? 'In Versus, disasters must target an opponent.' : 'Only the host can create disasters.') : '';
+    disaster.title = blocked ? 'In Versus, disasters must target an opponent.' : '';
   }
 };
 
