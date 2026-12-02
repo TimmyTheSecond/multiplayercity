@@ -80,10 +80,18 @@ var submit = function(e) {
     shouldEnableDisasters = false;
   actions.push({action: SettingsWindow.DISASTERS_CHANGED, data: shouldEnableDisasters});
 
+  var cityNameRow = document.getElementById('sharedCityNameRow');
   var cityNameField = $('#sharedCityName');
-  if (cityNameField.length && !cityNameField.closest('.hidden').length) {
+  if (cityNameField.length && cityNameRow && !cityNameRow.classList.contains('hidden')) {
     var cityName = String(cityNameField.val() || '').trim();
     if (cityName) actions.push({action: SettingsWindow.CITY_NAME, data: cityName.slice(0, 24)});
+  }
+
+  var playerNameRow = document.getElementById('playerNameSettingRow');
+  var playerNameField = $('#playerNameSetting');
+  if (playerNameField.length && playerNameRow && !playerNameRow.classList.contains('hidden')) {
+    var playerName = String(playerNameField.val() || '').trim();
+    if (playerName) actions.push({action: SettingsWindow.PLAYER_NAME, data: playerName.slice(0, 15)});
   }
 
   this.close(actions);
@@ -92,6 +100,11 @@ var submit = function(e) {
 
 SettingsWindow.prototype.open = function(settingsData) {
   var sharedNameRow = $('#sharedCityNameRow');
+  var playerNameRow = $('#playerNameSettingRow');
+  if (playerNameRow.length) {
+    playerNameRow.toggleClass('hidden', !settingsData.multiplayerActive);
+    $('#playerNameSetting').val(settingsData.playerName || '');
+  }
   if (sharedNameRow.length) {
     sharedNameRow.toggleClass('hidden', !settingsData.sharedMode);
     $('#sharedCityName').val(settingsData.cityName || '');
@@ -138,6 +151,7 @@ defineAction('AUTOBULLDOZE');
 defineAction('SPEED');
 defineAction('DISASTERS_CHANGED');
 defineAction('CITY_NAME');
+defineAction('PLAYER_NAME');
 
 
 export { SettingsWindow };
