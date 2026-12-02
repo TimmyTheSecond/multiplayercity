@@ -119,7 +119,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
   this.inputStatus.addEventListener(Messages.EVAL_REQUESTED, this.handleEvalRequest.bind(this));
 
   // ... and similarly for the budget window
-  this.handleBudgetRequest = makeWindowOpenHandler('budget', function() {
+  var openBudgetWindow = makeWindowOpenHandler('budget', function() {
     var budgetData = {
       roadMaintenanceBudget: this.simulation.budget.roadMaintenanceBudget,
       roadRate: Math.floor(this.simulation.budget.roadPercent * 100),
@@ -131,9 +131,15 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
       totalFunds: this.simulation.budget.totalFunds,
       taxesCollected: this.simulation.budget.taxFund
     };
-
     return [budgetData];
   }.bind(this));
+  this.handleBudgetRequest = function() {
+    if (this._isMultiplayerGuest() && !this.simNeededBudget) {
+      if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
+      return;
+    }
+    openBudgetWindow();
+  }.bind(this);
 
   this.budgetWindow = new BudgetWindow(opacityLayerID, 'budget');
   this.budgetWindow.addEventListener(Messages.BUDGET_WINDOW_CLOSED, this.handleBudgetWindowClosure.bind(this));
@@ -150,10 +156,17 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
   this.inputStatus.addEventListener(Messages.DEBUG_WINDOW_REQUESTED, this.handleDebugRequest.bind(this));
 
   // ... the settings window
-  this.handleSettingsRequest = makeWindowOpenHandler('settings', function() {
+  var openSettingsWindow = makeWindowOpenHandler('settings', function() {
     return [{autoBudget: this.simulation.budget.autoBudget, autoBulldoze: BaseTool.getAutoBulldoze(),
              speed: this.defaultSpeed, disasters: this.simulation.disasterManager.disastersEnabled}];
   }.bind(this));
+  this.handleSettingsRequest = function() {
+    if (this._isMultiplayerGuest()) {
+      if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
+      return;
+    }
+    openSettingsWindow();
+  }.bind(this);
   this.settingsWindow = new SettingsWindow(opacityLayerID, 'settingsWindow');
   this.settingsWindow.addEventListener(Messages.SETTINGS_WINDOW_CLOSED, this.handleSettingsWindowClosure.bind(this));
   this.inputStatus.addEventListener(Messages.SETTINGS_WINDOW_REQUESTED, this.handleSettingsRequest.bind(this));
