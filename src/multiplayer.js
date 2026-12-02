@@ -358,8 +358,11 @@ MultiplayerLobby.prototype._applyPermissions = function() {
 
 MultiplayerLobby.prototype._placeInviteButton = function() {
   var button = document.getElementById('invitePlayersButton');
+  var panel = document.getElementById('miscButtons');
   var controls = document.querySelector('#miscButtons .inner');
-  if (!button || !controls) return;
+  if (!button || !panel || !controls) return;
+  panel.classList.remove('initialHidden');
+  panel.classList.remove('hidden');
   var wrapper = document.getElementById('invitePlayersControl');
   if (!wrapper) {
     wrapper = document.createElement('div');
