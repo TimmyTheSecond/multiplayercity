@@ -1,0 +1,82 @@
+<!-- Multiplayer lobby panel -->
+<div id="multiplayerMenu" class="mintcream open shadow padding10 centred multiplayerPanel">
+  <h2 class="chunk alignCenter">Multiplayer</h2>
+  <form id="multiplayerForm">
+    <label for="playerName">Player name (unique in lobby)</label>
+    <input id="playerName" class="margin10 multiplayerInput" type="text" maxlength="15" required autocomplete="nickname">
+
+    <fieldset class="multiplayerFieldset">
+      <legend>Mode</legend>
+      <label><input type="radio" name="multiplayerMode" value="cooperate" checked> Work together</label>
+      <label><input type="radio" name="multiplayerMode" value="versus"> Versus</label>
+    </fieldset>
+
+    <fieldset class="multiplayerFieldset">
+      <legend>Match</legend>
+      <label><input type="radio" name="matchType" value="random" checked> Random match</label>
+      <label><input type="radio" name="matchType" value="host"> Host lobby</label>
+      <label><input type="radio" name="matchType" value="join"> Join by code</label>
+    </fieldset>
+
+    <div id="lobbyCodeRow" class="hidden">
+      <label for="lobbyCode">Lobby code</label>
+      <input id="lobbyCode" class="multiplayerInput" type="text" maxlength="6" pattern="[A-Za-z0-9]{4,6}" placeholder="ABC123">
+    </div>
+
+    <fieldset id="versusOptions" class="multiplayerFieldset hidden">
+      <legend>Versus goal</legend>
+      <label><input type="radio" name="versusGoal" value="town" checked> First town</label>
+      <label><input type="radio" name="versusGoal" value="city"> First city</label>
+      <label><input type="radio" name="versusGoal" value="score"> Highest score</label>
+    </fieldset>
+
+    <div id="timeLimitRow" class="hidden">
+      <label for="timeLimit">Time limit (minutes)</label>
+      <select id="timeLimit">
+        <option value="5">5</option>
+        <option value="10" selected>10</option>
+        <option value="15">15</option>
+        <option value="30">30</option>
+      </select>
+    </div>
+
+    <div class="alignCenter multiplayerActions">
+      <button id="startMultiplayer" type="submit" class="dialogOK">Find / create match</button>
+      <button id="cancelMultiplayer" type="button" class="cancel">Back</button>
+    </div>
+  </form>
+  <p id="lobbyStatus" class="alignCenter lobbyStatus" aria-live="polite"></p>
+</div>
+
+<div id="lobbyPanel" class="mintcream open shadow padding10 hidden multiplayerLobby">
+  <h3 class="chunk alignCenter">Lobby</h3>
+  <div id="lobbyCodeDisplay"></div>
+  <ul id="lobbyPlayers"></ul>
+  <div class="alignCenter">
+    <button id="leaveLobby" class="cancel">Leave lobby</button>
+    <button id="startLobbyGame" class="dialogOK hidden">Start game</button>
+  </div>
+</div>
+
+<div id="competitiveStatus" class="mintcream open controlShadow hidden multiplayerCompetitive">
+  <h3 class="chunk alignCenter">Race standings</h3>
+  <div id="competitivePlayers"></div>
+  <div id="competitiveTimer"></div>
+</div>
+
+<aside id="disasterSidebar" class="mintcream open controlShadow hidden multiplayerDisasterSidebar">
+  <h3 class="chunk alignCenter">Disasters</h3>
+  <p class="alignCenter">Cost: $10,000</p>
+  <label for="disasterTarget">Target</label>
+  <select id="disasterTarget"></select>
+  <button class="disasterAction" data-disaster="Monster">Monster</button>
+  <button class="disasterAction" data-disaster="Fire">Fire</button>
+  <button class="disasterAction" data-disaster="Flood">Flood</button>
+  <button class="disasterAction" data-disaster="Crash">Crash</button>
+  <button class="disasterAction" data-disaster="Meltdown">Meltdown</button>
+  <button class="disasterAction" data-disaster="Tornado">Tornado</button>
+</aside>
+
+<div id="modifiedNotice" class="nameLicense multiplayerModifiedNotice">
+  Modified version of micropolisJS. This project is based on the Micropolis code and remains governed by its GPL v3 and additional terms.
+</div>
