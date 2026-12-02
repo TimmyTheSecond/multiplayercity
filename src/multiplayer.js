@@ -57,26 +57,6 @@ function createChannel(name) {
   return new BroadcastChannel(name);
 }
 
-function LanChannel(name) {
-  this.name = name; this.clientId = makeCode() + Date.now().toString(36) + Math.random().toString(36).slice(2);
-  this.onmessage = null; this.closed = false; this.polling = false;
-  this.timer = window.setInterval(this._poll.bind(this), 180); this._poll();
-}
-LanChannel.prototype.postMessage = function(data) {
-  if (this.closed) return;
-  fetch('/__mp/send', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({channel:this.name,clientId:this.clientId,data:data})}).catch(function() {});
-};
-LanChannel.prototype._poll = function() {
-  if (this.closed || this.polling) return;
-  this.polling = true; var self = this;
-  fetch('/__mp/poll?channel=' + encodeURIComponent(this.name) + '&clientId=' + encodeURIComponent(this.clientId), {cache:'no-store'})
-    .then(function(r) { return r.ok ? r.json() : {messages:[]}; })
-    .then(function(result) { (result.messages || []).forEach(function(data) { if (typeof self.onmessage === 'function') self.onmessage({data:data}); }); })
-    .catch(function() {}).finally(function() { self.polling = false; });
-};
-LanChannel.prototype.close = function() { this.closed = true; window.clearInterval(this.timer); };
-
-
 var makeCode = function() {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 };
@@ -91,7 +71,6 @@ function MultiplayerLobby(startGame) {
   this.startGame = startGame;
   this.room = null;
   this.channel = null;
-  this.directory = null;
   this.playerId = makeCode() + Date.now().toString(36);
   this.players = [];
   this.isHost = false;
@@ -206,8 +185,6 @@ MultiplayerLobby.prototype._openChannel = function() {
   this.channel.onmessage = this._onMessage.bind(this);
   this._heartbeatTimer = window.setInterval(this._heartbeat.bind(this), 1000);
 };
-
-MultiplayerLobby.prototype._publishRoom = function() {};
 
 MultiplayerLobby.prototype._heartbeat = function() {
   if (this.channel) this._send({type: 'heartbeat', id: this.playerId, name: this.name, at: Date.now()});
@@ -342,7 +319,6 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   if (start) start.style.display = 'none';
   var map = this.startMap;
   if (!this.isHost && mapData && map) map.load(mapData);
-  this._detachDiscovery();
   this.game = this.startGame(map, cityName || 'MyTown', this);
   this.currentCityGame = true;
   this._attachGame(this.game);
@@ -629,8 +605,12 @@ MultiplayerLobby.prototype._sendDisaster = function(disaster) {
   if (!target) return this._notify('There is no other player to target yet.');
   var budget = this.game.simulation.budget;
   if (budget.totalFunds < 10000) {
-    return this._notify('Not enough money for ' + disaster + '. It costs $10,000; you only have 
-
+    return this._notify('Not enough money for ' + disaster + '. It costs $10,000; you only have $' + budget.totalFunds.toLocaleString() + '.');
+  }
+  budget.spend(10000);
+  this._send({type: 'disaster', target: target, disaster: disaster});
+  this._notify(disaster + ' sent for $10,000.');
+};
 MultiplayerLobby.prototype._applyDisaster = function(disaster, local) {
   if (!this.game) return;
   var simulation = this.game.simulation;
@@ -651,9 +631,6 @@ MultiplayerLobby.prototype.leave = function(announce) {
   this._detachDiscovery();
   if (this.channel) this.channel.close();
   this.channel = null;
-  if (this.directory) this.directory.close();
-  this.directory = null;
-  if (this.directoryTimer) window.clearInterval(this.directoryTimer);
   if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
   if (this.progressTimer) window.clearInterval(this.progressTimer);
   if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
@@ -673,69 +650,6 @@ MultiplayerLobby.prototype.leave = function(announce) {
   document.getElementById('disasterSidebar').classList.add('hidden');
   document.getElementById('multiplayerMenu').classList.remove('hidden');
   this.started = false;
-};
-
-MultiplayerLobby.prototype._detachDiscovery = function() {
-  if (this.directoryTimer) window.clearInterval(this.directoryTimer);
-  if (this.directory) this.directory.close();
-  this.directory = null;
-};
-
-export { MultiplayerLobby };
- + budget.totalFunds.toLocaleString() + '.');
-  }
-  budget.spend(10000);
-  this._send({type: 'disaster', target: target, disaster: disaster});
-  this._notify(disaster + ' sent for $10,000.');
-};
-
-MultiplayerLobby.prototype._applyDisaster = function(disaster, local) {
-  if (!this.game) return;
-  var simulation = this.game.simulation;
-  switch (disaster) {
-    case 'Monster': simulation.spriteManager.makeMonster(); break;
-    case 'Fire': simulation.disasterManager.makeFire(); break;
-    case 'Flood': simulation.disasterManager.makeFlood(); break;
-    case 'Crash': simulation.disasterManager.makeCrash(); break;
-    case 'Meltdown': simulation.disasterManager.makeMeltdown(); break;
-    case 'Tornado': simulation.spriteManager.makeTornado(); break;
-  }
-  if (local) this._status('Disaster ' + disaster + ' created.');
-};
-
-MultiplayerLobby.prototype.leave = function(announce) {
-  announce = announce !== false;
-  if (announce && this.channel) this._send({type: 'player-left', id: this.playerId});
-  this._detachDiscovery();
-  if (this.channel) this.channel.close();
-  this.channel = null;
-  if (this.directory) this.directory.close();
-  this.directory = null;
-  if (this.directoryTimer) window.clearInterval(this.directoryTimer);
-  if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
-  if (this.progressTimer) window.clearInterval(this.progressTimer);
-  if (this.remoteCursorRefreshTimer) window.clearInterval(this.remoteCursorRefreshTimer);
-  if (this.countdown) window.clearInterval(this.countdown);
-  if (this._pointerMove) {
-    var canvas = document.getElementById('MicropolisCanvas');
-    if (canvas) canvas.removeEventListener('pointermove', this._pointerMove);
-  }
-  if (this._positionCursorLayer) {
-    window.removeEventListener('resize', this._positionCursorLayer);
-    window.removeEventListener('scroll', this._positionCursorLayer, true);
-  }
-  if (this.cursorLayer && this.cursorLayer.parentNode) this.cursorLayer.parentNode.removeChild(this.cursorLayer);
-  document.getElementById('lobbyPanel').classList.add('hidden');
-  document.getElementById('competitiveStatus').classList.add('hidden');
-  document.getElementById('disasterSidebar').classList.add('hidden');
-  document.getElementById('multiplayerMenu').classList.remove('hidden');
-  this.started = false;
-};
-
-MultiplayerLobby.prototype._detachDiscovery = function() {
-  if (this.directoryTimer) window.clearInterval(this.directoryTimer);
-  if (this.directory) this.directory.close();
-  this.directory = null;
 };
 
 export { MultiplayerLobby };
