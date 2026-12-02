@@ -43,6 +43,32 @@ var makeResizeListener = function(tileSet, spriteSheet) {
 
 
 function SplashScreen(tileSet, snowTileSet, spriteSheet) {
+  window.micropolisGameActive = false;
+  window.micropolisHasUnsavedChanges = false;
+
+  if (!window.micropolisNavigationWarningsInstalled) {
+    window.micropolisNavigationWarningsInstalled = true;
+
+    $('#title').css('cursor', 'pointer').attr('title', 'Return to the home screen').on('click', function(e) {
+      e.preventDefault();
+      if (!window.micropolisGameActive) return;
+
+      if (window.micropolisHasUnsavedChanges && !window.confirm('Warning: unsaved changes, please save before exiting!')) {
+        return;
+      }
+
+      window.micropolisGameActive = false;
+      window.micropolisHasUnsavedChanges = false;
+      window.location.href = './';
+    });
+
+    window.addEventListener('beforeunload', function(e) {
+      if (!window.micropolisGameActive || !window.micropolisHasUnsavedChanges) return;
+      e.preventDefault();
+      e.returnValue = 'Warning: unsaved changes, please save before exiting!';
+      return e.returnValue;
+    });
+  }
   // We don't launch the game if the screen is too small, however, we should retain the right to do so
   // should the situation change...
   if ($('#tooSmall').is(':visible')) {
@@ -113,6 +139,8 @@ var handleLoad = function(e) {
 
   // Launch
   var g = new Game(savedGame, this.tileSet, this.snowTileSet, this.spriteSheet, Simulation.LEVEL_EASY, name);
+  window.micropolisGameActive = true;
+  window.micropolisHasUnsavedChanges = false;
   this.multiplayerLobby.setGame(g);
 };
 
@@ -158,6 +186,8 @@ var play = function(e) {
 
   // Launch a new game
   var g = new Game(this.map, this.tileSet, this.snowTileSet, this.spriteSheet, difficulty, name);
+  window.micropolisGameActive = true;
+  window.micropolisHasUnsavedChanges = false;
   this.multiplayerLobby.setGame(g);
 };
 
