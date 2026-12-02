@@ -211,9 +211,8 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._renderPlayers();
     this._fillDisasterTargets();
     if (this.started && this.mode === 'cooperate' && this.game) {
-      var snapshot = {};
-      this.game.gameMap.save(snapshot);
-      snapshot.funds = this.game.simulation.budget.totalFunds;
+      var snapshot = {isSavedGame: true, name: this.game.name, everClicked: this.game.everClicked};
+      this.game.simulation.save(snapshot);
       this._send({type: 'game-start', target: message.id, mode: 'cooperate', goal: this.goal, timeLimit: this.timeLimit, cityName: this.game.name, map: snapshot});
     }
     return;
@@ -258,8 +257,6 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this.goal = message.goal;
     this.timeLimit = message.timeLimit;
     this._launch(message.map, message.cityName);
-    if (this.game && Number.isFinite(message.map && message.map.funds))
-      this.game.simulation.budget.setFunds(message.map.funds);
     return;
   }
 
@@ -317,7 +314,10 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   if (splash) splash.style.display = 'none';
   if (start) start.style.display = 'none';
   var map = this.startMap;
-  if (!this.isHost && mapData && map) map.load(mapData);
+  if (!this.isHost && mapData && map) {
+    if (mapData.isSavedGame) map = mapData;
+    else map.load(mapData);
+  }
   this.game = this.startGame(map, cityName || 'MyTown', this);
   this.currentCityGame = true;
   this._attachGame(this.game);
