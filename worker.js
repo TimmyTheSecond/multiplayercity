@@ -22,6 +22,21 @@ export class GameRoom extends DurableObject {
       ? message
       : new TextDecoder().decode(message);
 
+    let data;
+    try { data = JSON.parse(payload); } catch (error) { data = null; }
+
+    if (data && (data.type === "join" || data.type === "heartbeat")) {
+      sender.serializeAttachment({
+        id: data.id || data.sender,
+        name: data.name || "A player",
+        leaving: false
+      });
+    } else if (data && data.type === "player-left") {
+      const attachment = sender.deserializeAttachment() || {};
+      attachment.leaving = true;
+      sender.serializeAttachment(attachment);
+    }
+
     for (const socket of this.ctx.getWebSockets()) {
       try {
         if (socket.readyState === WebSocket.OPEN) socket.send(payload);
@@ -32,6 +47,22 @@ export class GameRoom extends DurableObject {
   }
 
   webSocketClose(socket, code, reason) {
+    const attachment = socket.deserializeAttachment() || {};
+    if (attachment.id && !attachment.leaving) {
+      const payload = JSON.stringify({
+        type: "player-left",
+        id: attachment.id,
+        name: attachment.name || "A player",
+        reason: "disconnect"
+      });
+      for (const peer of this.ctx.getWebSockets()) {
+        try {
+          if (peer !== socket && peer.readyState === WebSocket.OPEN) peer.send(payload);
+        } catch (error) {
+          // Ignore sockets that closed while the room was notifying peers.
+        }
+      }
+    }
     try { socket.close(code, reason); } catch (error) {}
   }
 
