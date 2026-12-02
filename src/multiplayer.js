@@ -576,7 +576,7 @@ MultiplayerLobby.prototype._sendSharedState = function() {
 };
 
 MultiplayerLobby.prototype._applySharedState = function(message) {
-  if (!this.game || !message.state || !message.state._cityTime) return;
+  if (!this.game || !message.state || message.state._cityTime === undefined) return;
   if (message.sentAt && message.sentAt <= (this.lastSharedStateAt || 0)) return;
   this.lastSharedStateAt = message.sentAt || Date.now();
   var state = message.state;
