@@ -326,7 +326,7 @@ Game.prototype._notifyPermissionDenied = function(message) {
 Game.prototype.handleDisasterWindowClosure = function(request) {
   this.dialogOpen = false;
   if (this._isMultiplayerGuest() || this._isVersusGame()) {
-    this._notificationBar.news({subject: Messages.WELCOME, message: 'Disasters must be launched against an opponent from the Versus panel.'});
+    this._notifyPermissionDenied(this._isVersusGame() ? 'In Versus, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
   }
 
@@ -486,27 +486,6 @@ Game.prototype.handleDisasterRequest = function() {
 Game.prototype.handleQueryRequest = makeWindowOpenHandler('query');
 Game.prototype.handleScreenshotRequest = makeWindowOpenHandler('screenshot');
 
-
-Game.prototype.handleBudgetRequest = function() {
-  if (this._isMultiplayerGuest() && !this.simNeededBudget) {
-    if (this._notificationBar) this._notificationBar.news({subject: Messages.WELCOME});
-    return;
-  }
-  makeWindowOpenHandler('budget', function() {
-    var budgetData = {
-      roadMaintenanceBudget: this.simulation.budget.roadMaintenanceBudget,
-      roadRate: Math.floor(this.simulation.budget.roadPercent * 100),
-      fireMaintenanceBudget: this.simulation.budget.fireMaintenanceBudget,
-      fireRate: Math.floor(this.simulation.budget.firePercent * 100),
-      policeMaintenanceBudget: this.simulation.budget.policeMaintenanceBudget,
-      policeRate: Math.floor(this.simulation.budget.policePercent * 100),
-      taxRate: this.simulation.budget.cityTax,
-      totalFunds: this.simulation.budget.totalFunds,
-      taxesCollected: this.simulation.budget.taxFund
-    };
-    return [budgetData];
-  }).call(this);
-};
 
 Game.prototype.handleMandatoryBudget = function() {
   if (this._isMultiplayerGuest()) {
