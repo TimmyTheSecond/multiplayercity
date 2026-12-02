@@ -160,7 +160,6 @@ MultiplayerLobby.prototype._createRoom = function() {
   this.isHost = true;
   this.players = [{id: this.playerId, name: this.name, color: COLORS[0], population: 0, score: 0, cityClass: 'VILLAGE'}];
   this._openChannel();
-  this._publishRoom();
   this._showLobby();
   this._status('Lobby created. Share code ' + this.room + ' with up to three friends online.');
 };
@@ -628,7 +627,6 @@ MultiplayerLobby.prototype._applyDisaster = function(disaster, local) {
 MultiplayerLobby.prototype.leave = function(announce) {
   announce = announce !== false;
   if (announce && this.channel) this._send({type: 'player-left', id: this.playerId});
-  this._detachDiscovery();
   if (this.channel) this.channel.close();
   this.channel = null;
   if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
