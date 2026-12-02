@@ -574,6 +574,8 @@ MultiplayerLobby.prototype._sendSharedState = function() {
   if (!this.isHost || !this.started || this.mode !== 'cooperate' || !this.game || !this.channel) return;
   var state = {name: this.game.name, defaultSpeed: this.game.defaultSpeed, disastersEnabled: this.game.simulation.disasterManager.disastersEnabled};
   this.game.simulation.save(state);
+  state.cityPop = this.game.simulation.evaluation.cityPop;
+  state.cityClass = this.game.simulation.evaluation.cityClass;
   this._send({type: 'shared-state', state: state, sentAt: Date.now()});
 };
 
@@ -585,8 +587,11 @@ MultiplayerLobby.prototype._applySharedState = function(message) {
   try {
     this.game.simulation.load(state);
     var evaluation = this.game.simulation.evaluation;
-    evaluation.getPopulation(this.game.simulation._census);
-    evaluation.getCityClass(evaluation.cityPop);
+    if (Number.isFinite(Number(state.cityPop))) evaluation.cityPop = Number(state.cityPop);
+    if (state.cityClass) {
+      evaluation.cityClass = state.cityClass;
+      evaluation.cityClassLast = state.cityClass;
+    }
     this.game.name = state.name || this.game.name;
     if (state.defaultSpeed !== undefined) {
       this.game.defaultSpeed = state.defaultSpeed;
