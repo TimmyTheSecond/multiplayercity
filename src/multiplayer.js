@@ -328,11 +328,27 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
 
 MultiplayerLobby.prototype.setMap = function(map) { this.startMap = map; };
 
+MultiplayerLobby.prototype._placeInviteButton = function() {
+  var button = document.getElementById('invitePlayersButton');
+  var controls = document.querySelector('#miscButtons .inner');
+  if (!button || !controls) return;
+  button.className = 'miscButton';
+  button.style.position = 'static';
+  button.style.display = 'block';
+  button.style.width = '140px';
+  button.style.height = '24px';
+  button.style.margin = '5px auto';
+  button.style.background = '#245f86';
+  button.style.color = '#fff';
+  controls.appendChild(button);
+};
+
 MultiplayerLobby.prototype.setGame = function(game) {
   this.game = game;
   this.startMap = game.gameMap;
   this.currentCityGame = true;
   this.mode = 'singleplayer';
+  this._placeInviteButton();
   var button = document.getElementById('invitePlayersButton');
   if (button) button.classList.remove('hidden');
 };
@@ -384,6 +400,7 @@ MultiplayerLobby.prototype._notify = function(message) {
 
 MultiplayerLobby.prototype._attachGame = function(game) {
   var self = this;
+  this._placeInviteButton();
   var canvas = document.getElementById('MicropolisCanvas');
   if (canvas) {
     this.cursorLayer = document.createElement('div');
