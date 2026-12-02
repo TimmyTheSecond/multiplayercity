@@ -1,0 +1,19 @@
+{
+  "name": "multiplayersystems",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-02",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "GAME_ROOMS",
+        "class_name": "GameRoom"
+      }
+    ]
+  },
+  "exports": {
+    "GameRoom": {
+      "type": "durable-object",
+      "storage": "sqlite"
+    }
+  }
+}
