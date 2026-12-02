@@ -224,6 +224,19 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     return;
   }
 
+  if (message.type === 'shared-disaster' && this.mode === 'cooperate') {
+    if (this.game && typeof message.disaster === 'string') this._applyDisaster(message.disaster, true);
+    return;
+  }
+
+  if (message.type === 'shared-disaster-request' && this.mode === 'cooperate' && this.isHost) {
+    if (typeof message.disaster === 'string') {
+      this._applyDisaster(message.disaster, true);
+      this._send({type: 'shared-disaster', disaster: message.disaster});
+    }
+    return;
+  }
+
   if (message.type === 'city-name' && this.mode === 'cooperate' && !this.isHost) {
     if (this.game && typeof message.name === 'string') {
       this.game.name = message.name.slice(0, 24);
@@ -770,6 +783,19 @@ MultiplayerLobby.prototype._sendDisaster = function(disaster) {
   this._send({type: 'disaster', target: target, disaster: disaster});
   this._notify(disaster + ' sent for $10,000.');
 };
+MultiplayerLobby.prototype.requestSharedDisaster = function(disaster) {
+  if (!this.started || this.mode !== 'cooperate' || !this.game) return false;
+  var allowed = ['Monster', 'Fire', 'Flood', 'Crash', 'Meltdown', 'Tornado'];
+  if (allowed.indexOf(disaster) === -1) return false;
+  if (this.isHost) {
+    this._applyDisaster(disaster, true);
+    this._send({type: 'shared-disaster', disaster: disaster});
+  } else {
+    this._send({type: 'shared-disaster-request', disaster: disaster});
+  }
+  return true;
+};
+
 MultiplayerLobby.prototype._applyDisaster = function(disaster, local) {
   if (!this.game) return;
   var simulation = this.game.simulation;
