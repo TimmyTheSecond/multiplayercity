@@ -44,6 +44,8 @@ var disasterTimeout = 20 * 1000;
 
 
 function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
+  window.micropolisGameActive = true;
+  window.micropolisHasUnsavedChanges = false;
   difficulty = difficulty || 0;
   var savedGame;
 
