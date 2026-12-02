@@ -128,6 +128,15 @@ GameCanvas.prototype.init = function(map, tileSet, spriteSheet, animationManager
 GameCanvas.prototype._calculateDimensions = function(force) {
   force = force || false;
 
+  // Preserve the map point at the centre of the view when the viewport changes
+  // (including browser zoom changes), then clamp the new origin to valid map bounds.
+  var previousCentreX = null;
+  var previousCentreY = null;
+  if (this.ready && this._wholeTilesInViewX > 0 && this._wholeTilesInViewY > 0) {
+    previousCentreX = this._originX + Math.floor(this._wholeTilesInViewX / 2);
+    previousCentreY = this._originY + Math.floor(this._wholeTilesInViewY / 2);
+  }
+
   // The canvas is assumed to fill its container on-screen
   var canvasWidth = this.canvasWidth = this._canvas.parentNode.clientWidth;
   var canvasHeight = this.canvasHeight = this._canvas.parentNode.clientHeight;
@@ -159,6 +168,13 @@ GameCanvas.prototype._calculateDimensions = function(force) {
     this.minY = 0;
     this.maxX = this._map.width - this._totalTilesInViewX;
     this.maxY = this._map.height - this._totalTilesInViewY;
+  }
+
+  if (previousCentreX !== null && previousCentreY !== null) {
+    var nextOriginX = previousCentreX - Math.floor(this._wholeTilesInViewX / 2);
+    var nextOriginY = previousCentreY - Math.floor(this._wholeTilesInViewY / 2);
+    this._originX = Math.max(this.minX, Math.min(this.maxX, nextOriginX));
+    this._originY = Math.max(this.minY, Math.min(this.maxY, nextOriginY));
   }
 
   this._pendingDimensionChange = true;
