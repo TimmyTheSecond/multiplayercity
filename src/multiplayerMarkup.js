@@ -28,5 +28,3 @@ var createMultiplayerMarkup = function() {
 };
 
 export { createMultiplayerMarkup };
-
-export { createMultiplayerMarkup };
