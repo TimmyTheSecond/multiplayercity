@@ -136,7 +136,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
     return [budgetData];
   }.bind(this));
   this.handleBudgetRequest = function() {
-    if (this._isMultiplayerGuest() && !this.simNeededBudget) {
+    if (this._isMultiplayerGuest() && !this._isCooperativeGame() && !this.simNeededBudget) {
       this._notifyPermissionDenied('Only the host can edit the budget.');
       return;
     }
@@ -164,7 +164,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
              cityName: this.name, sharedMode: !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && this.multiplayerLobby.isHost)}];
   }.bind(this));
   this.handleSettingsRequest = function() {
-    if (this._isMultiplayerGuest()) {
+    if (this._isMultiplayerGuest() && !this._isCooperativeGame()) {
       this._notifyPermissionDenied('Only the host can change game settings.');
       return;
     }
@@ -319,6 +319,10 @@ Game.prototype._isVersusGame = function() {
   return !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'versus');
 };
 
+Game.prototype._isCooperativeGame = function() {
+  return !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate');
+};
+
 Game.prototype._notifyPermissionDenied = function(message) {
   if (this.multiplayerLobby && this.multiplayerLobby._notify) {
     this.multiplayerLobby._notify(message);
@@ -329,7 +333,7 @@ Game.prototype._notifyPermissionDenied = function(message) {
 
 Game.prototype.handleDisasterWindowClosure = function(request) {
   this.dialogOpen = false;
-  if (this._isMultiplayerGuest() || this._isVersusGame()) {
+  if ((this._isMultiplayerGuest() && !this._isCooperativeGame()) || this._isVersusGame()) {
     this._notifyPermissionDenied(this._isVersusGame() ? 'In Versus, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
   }
@@ -366,7 +370,7 @@ Game.prototype.handleDisasterWindowClosure = function(request) {
 
 Game.prototype.handleSettingsWindowClosure = function(actions) {
   this.dialogOpen = false;
-  if (this._isMultiplayerGuest()) {
+  if (this._isMultiplayerGuest() && !this._isCooperativeGame()) {
     this._notifyPermissionDenied('Only the host can change game settings.');
     return;
   }
@@ -446,7 +450,7 @@ Game.prototype.handleScreenshotWindowClosure = function(action) {
 
 Game.prototype.handleBudgetWindowClosure = function(data) {
   this.dialogOpen = false;
-  if (this._isMultiplayerGuest() && !this.simNeededBudget) {
+  if (this._isMultiplayerGuest() && !this._isCooperativeGame() && !this.simNeededBudget) {
     this._notifyPermissionDenied('Only the host can edit the budget.');
     return;
   }
@@ -490,7 +494,7 @@ var makeWindowOpenHandler = function(winName, customFn) {
 
 Game.prototype.handleDebugRequest = makeWindowOpenHandler('debug');
 Game.prototype.handleDisasterRequest = function() {
-  if (this._isMultiplayerGuest() || this._isVersusGame()) {
+  if ((this._isMultiplayerGuest() && !this._isCooperativeGame()) || this._isVersusGame()) {
     this._notifyPermissionDenied(this._isVersusGame() ? 'In Versus, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
   }
