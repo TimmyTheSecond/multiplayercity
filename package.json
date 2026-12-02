@@ -17,7 +17,8 @@
     "test:watch": "jest --watch",
     "lint": "tslint src/*.ts test/*.ts",
     "dev": "webpack serve --mode development",
-    "production": "webpack serve --mode production"
+    "production": "webpack serve --mode production",
+    "lan": "npm run build && node lan-server.js"
   },
   "devDependencies": {
     "@types/jest": "30.0.0",
