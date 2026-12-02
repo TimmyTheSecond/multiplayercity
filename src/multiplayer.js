@@ -224,6 +224,15 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     return;
   }
 
+  if (message.type === 'city-name' && this.mode === 'cooperate' && !this.isHost) {
+    if (this.game && typeof message.name === 'string') {
+      this.game.name = message.name.slice(0, 24);
+      var sharedNameElement = document.getElementById('name');
+      if (sharedNameElement) sharedNameElement.textContent = this.game.name;
+    }
+    return;
+  }
+
   if (message.type === 'player-name') {
     var renamedPlayer = this.players.find(function(player) { return player.id === message.id; });
     if (renamedPlayer) {
