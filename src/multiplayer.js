@@ -14,6 +14,33 @@ var ROOM_PREFIX = 'multiplayercity-room-v1-';
 var COLORS = ['#e63946', '#4361ee', '#2a9d8f', '#f4a261'];
 var GOAL_POPULATION = {town: 2001, city: 10001};
 
+function createChannel(name) {
+  var hostname = window.location.hostname;
+  var privateHost = hostname.indexOf('10.') === 0 || hostname.indexOf('192.168.') === 0 || /^172\.(1[6-9]|2[0-9]|3[01])\./.test(hostname);
+  var localHttp = window.location.protocol === 'http:' && (hostname === 'localhost' || hostname === '127.0.0.1' || privateHost);
+  return localHttp ? new LanChannel(name) : new BroadcastChannel(name);
+}
+
+function LanChannel(name) {
+  this.name = name; this.clientId = makeCode() + Date.now().toString(36) + Math.random().toString(36).slice(2);
+  this.onmessage = null; this.closed = false; this.polling = false;
+  this.timer = window.setInterval(this._poll.bind(this), 180); this._poll();
+}
+LanChannel.prototype.postMessage = function(data) {
+  if (this.closed) return;
+  fetch('/__mp/send', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({channel:this.name,clientId:this.clientId,data:data})}).catch(function() {});
+};
+LanChannel.prototype._poll = function() {
+  if (this.closed || this.polling) return;
+  this.polling = true; var self = this;
+  fetch('/__mp/poll?channel=' + encodeURIComponent(this.name) + '&clientId=' + encodeURIComponent(this.clientId), {cache:'no-store'})
+    .then(function(r) { return r.ok ? r.json() : {messages:[]}; })
+    .then(function(result) { (result.messages || []).forEach(function(data) { if (typeof self.onmessage === 'function') self.onmessage({data:data}); }); })
+    .catch(function() {}).finally(function() { self.polling = false; });
+};
+LanChannel.prototype.close = function() { this.closed = true; window.clearInterval(this.timer); };
+
+
 var makeCode = function() {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 };
@@ -112,7 +139,7 @@ MultiplayerLobby.prototype._createRoom = function() {
   this._openChannel();
   this._publishRoom();
   this._showLobby();
-  this._status('Lobby created. Share code ' + this.room + ' with up to three friends using this same website in another tab.');
+  this._status('Lobby created. Share code ' + this.room + ' with up to three friends on this local network.');
 };
 
 MultiplayerLobby.prototype._joinRoom = function(code) {
@@ -131,8 +158,8 @@ MultiplayerLobby.prototype._joinRoom = function(code) {
 
 MultiplayerLobby.prototype._findRandomRoom = function() {
   var self = this;
-  this._status('Looking for an open lobby in this browser…');
-  try { this.directory = new BroadcastChannel(DIRECTORY_CHANNEL); }
+  this._status('Looking for an open lobby on this local network…');
+  try { this.directory = createChannel(DIRECTORY_CHANNEL); }
   catch (e) { return this._status('This browser does not support multiplayer lobby discovery.'); }
   this.directory.onmessage = function(event) {
     var room = event.data;
@@ -148,13 +175,13 @@ MultiplayerLobby.prototype._findRandomRoom = function() {
     if (self.directory) {
       self.directory.close();
       self.directory = null;
-      self._status('No open local lobby found. Host a lobby or join with a code. Random matchmaking currently works only in the same browser profile.');
+      self._status('No open lobby found. Host a lobby or join with a code.');
     }
   }, 1800);
 };
 
 MultiplayerLobby.prototype._openChannel = function() {
-  try { this.channel = new BroadcastChannel(ROOM_PREFIX + this.room); }
+  try { this.channel = createChannel(ROOM_PREFIX + this.room); }
   catch (e) { this._status('This browser does not support multiplayer rooms.'); return; }
   this.channel.onmessage = this._onMessage.bind(this);
   if (this.isHost) {
@@ -225,12 +252,6 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._launch(message.map, message.cityName); return;
   }
   if (message.type === 'cursor' && this.mode === 'cooperate') { this._renderCursor(message); return; }
-  if (message.type === 'window' && this.game && message.event) {
-    this._applyingRemoteWindow = true;
-    try { this.game.inputStatus._emitEvent(message.event); }
-    finally { this._applyingRemoteWindow = false; }
-    return;
-  }
   if (message.type === 'action' && this.mode === 'cooperate') { this._applyAction(message); return; }
   if (message.type === 'progress') {
     var player = this.players.find(function(entry) { return entry.id === message.id; });
@@ -318,11 +339,6 @@ MultiplayerLobby.prototype._attachGame = function(game) {
     game.inputStatus.addEventListener(Messages.TOOL_CLICKED, function(data) {
       var position = game.gameCanvas.canvasCoordinateToTileCoordinate(data.x, data.y);
       if (position) self._send({type: 'action', id: self.playerId, tool: game.inputStatus.toolName, x: position.x, y: position.y});
-    });
-    [Messages.EVAL_REQUESTED, Messages.BUDGET_REQUESTED, Messages.DISASTER_REQUESTED, Messages.SETTINGS_WINDOW_REQUESTED, Messages.DEBUG_WINDOW_REQUESTED, Messages.SCREENSHOT_WINDOW_REQUESTED].forEach(function(eventName) {
-      game.inputStatus.addEventListener(eventName, function() {
-        if (!self._applyingRemoteWindow) self._send({type: 'window', event: eventName});
-      });
     });
     if (this.cursorLayer) this.cursorLayer.classList.add('cooperative');
   }
