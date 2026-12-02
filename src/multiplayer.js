@@ -271,7 +271,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     return;
   }
 
-  if (message.type === 'disaster' && message.target === this.playerId) this._applyDisaster(message.disaster, false);
+  if (message.type === 'disaster' && message.target === this.playerId && this.mode === 'versus' && message.sender !== this.playerId) this._applyDisaster(message.disaster, false);
   if (message.type === 'winner') this._endRound(message.name, message.reason, message.loser);
 };
 MultiplayerLobby.prototype._broadcastRoster = function() {
@@ -321,6 +321,7 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   this.game = this.startGame(map, cityName || 'MyTown', this);
   this.currentCityGame = true;
   this._attachGame(this.game);
+  this._placeInviteButton();
   var inviteButton = document.getElementById('invitePlayersButton');
   if (inviteButton) inviteButton.classList.toggle('hidden', this.mode !== 'cooperate' || !this.isHost);
   this._status(this.mode === 'cooperate' ? 'Co-op city: shared map, player cursors, and building actions are synchronized between lobby members.' : 'Versus race: progress updates are shared with the lobby.');
@@ -332,15 +333,20 @@ MultiplayerLobby.prototype._placeInviteButton = function() {
   var button = document.getElementById('invitePlayersButton');
   var controls = document.querySelector('#miscButtons .inner');
   if (!button || !controls) return;
+  var wrapper = document.getElementById('invitePlayersControl');
+  if (!wrapper) {
+    wrapper = document.createElement('div');
+    wrapper.id = 'invitePlayersControl';
+    wrapper.className = 'multiplayerInviteControl';
+    controls.appendChild(wrapper);
+  }
   button.className = 'miscButton';
-  button.style.position = 'static';
-  button.style.display = 'block';
-  button.style.width = '140px';
-  button.style.height = '24px';
-  button.style.margin = '5px auto';
+  button.removeAttribute('style');
+  button.style.width = '100%';
+  button.style.margin = '5px 0';
   button.style.background = '#245f86';
   button.style.color = '#fff';
-  controls.appendChild(button);
+  wrapper.appendChild(button);
 };
 
 MultiplayerLobby.prototype.setGame = function(game) {
@@ -619,7 +625,8 @@ MultiplayerLobby.prototype._fillDisasterTargets = function() {
 MultiplayerLobby.prototype._sendDisaster = function(disaster) {
   if (!this.game || this.mode !== 'versus' || this.roundEnded) return;
   var target = document.getElementById('disasterTarget').value;
-  if (!target) return this._notify('There is no other player to target yet.');
+  var opponent = this.players.find(function(player) { return player.id === target && player.id !== this.playerId; }, this);
+  if (!target || !opponent) return this._notify('Choose an opponent. You cannot target your own city.');
   var budget = this.game.simulation.budget;
   if (budget.totalFunds < 10000) {
     return this._notify('Not enough money for ' + disaster + '. It costs $10,000; you only have $' + budget.totalFunds.toLocaleString() + '.');
