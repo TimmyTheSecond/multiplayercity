@@ -16,6 +16,8 @@ import $ from "jquery";
 import { Config } from './config.js';
 import { Game } from './game.js';
 import { MapGenerator } from './mapGenerator.js';
+import { MultiplayerLobby } from './multiplayer.js';
+import { createMultiplayerMarkup } from './multiplayerMarkup.js';
 import { Simulation } from './simulation.js';
 import { SplashCanvas } from './splashCanvas.js';
 import { Storage } from './storage.js';
@@ -54,6 +56,14 @@ function SplashScreen(tileSet, snowTileSet, spriteSheet) {
   this.spriteSheet = spriteSheet;
   this.map = MapGenerator();
 
+  // Install the multiplayer interface and connect it to the normal game launcher.
+  createMultiplayerMarkup();
+  var self = this;
+  this.multiplayerLobby = new MultiplayerLobby(function(map, cityName) {
+    return new Game(map, self.tileSet, self.snowTileSet, self.spriteSheet, Simulation.LEVEL_EASY, cityName);
+  });
+  this.multiplayerLobby.setMap(this.map);
+
   // Set up listeners on buttons. When play is clicked, we will move on to get the player's desired
   // difficulty level and city name before launching the game properly
   $('#splashGenerate').click(regenerateMap.bind(this));
@@ -79,6 +89,7 @@ var regenerateMap = function(e) {
   e.preventDefault();
 
   this.map = MapGenerator();
+  this.multiplayerLobby.setMap(this.map);
   this.splashCanvas.paint(this.map);
 };
 
