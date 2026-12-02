@@ -319,6 +319,7 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
     else map.load(mapData);
   }
   this.game = this.startGame(map, cityName || 'MyTown', this);
+  this.game.multiplayerLobby = this;
   this.currentCityGame = true;
   this._attachGame(this.game);
   this._placeInviteButton();
@@ -351,6 +352,7 @@ MultiplayerLobby.prototype._placeInviteButton = function() {
 
 MultiplayerLobby.prototype.setGame = function(game) {
   this.game = game;
+  game.multiplayerLobby = this;
   this.startMap = game.gameMap;
   this.currentCityGame = true;
   this.mode = 'singleplayer';
