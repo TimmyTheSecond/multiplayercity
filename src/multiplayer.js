@@ -225,6 +225,12 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._launch(message.map, message.cityName); return;
   }
   if (message.type === 'cursor' && this.mode === 'cooperate') { this._renderCursor(message); return; }
+  if (message.type === 'window' && this.game && message.event) {
+    this._applyingRemoteWindow = true;
+    try { this.game.inputStatus._emitEvent(message.event); }
+    finally { this._applyingRemoteWindow = false; }
+    return;
+  }
   if (message.type === 'action' && this.mode === 'cooperate') { this._applyAction(message); return; }
   if (message.type === 'progress') {
     var player = this.players.find(function(entry) { return entry.id === message.id; });
@@ -267,6 +273,11 @@ MultiplayerLobby.prototype.start = function() {
 MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   this.started = true;
   document.getElementById('lobbyPanel').classList.add('hidden');
+  document.getElementById('multiplayerMenu').classList.add('hidden');
+  var splash = document.getElementById('splash');
+  var start = document.getElementById('start');
+  if (splash) splash.style.display = 'none';
+  if (start) start.style.display = 'none';
   var map = this.startMap;
   if (!this.isHost && mapData && map) map.load(mapData);
   this._detachDiscovery();
@@ -280,22 +291,40 @@ MultiplayerLobby.prototype.setMap = function(map) { this.startMap = map; };
 MultiplayerLobby.prototype._attachGame = function(game) {
   var self = this;
   var canvas = document.getElementById('MicropolisCanvas');
-  this.cursorLayer = document.createElement('div');
-  this.cursorLayer.id = 'multiplayerCursorLayer';
-  canvas.parentNode.appendChild(this.cursorLayer);
-  this._pointerMove = function(event) {
-    if (!self.started || self.mode !== 'cooperate' || Date.now() - self.lastPointerSent < 60) return;
-    self.lastPointerSent = Date.now();
-    var rect = canvas.getBoundingClientRect();
-    self._send({type: 'cursor', id: self.playerId, name: self.name, color: self._myColor(), x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height});
-  };
-  canvas.addEventListener('pointermove', this._pointerMove);
+  if (canvas) {
+    this.cursorLayer = document.createElement('div');
+    this.cursorLayer.id = 'multiplayerCursorLayer';
+    document.body.appendChild(this.cursorLayer);
+    this._positionCursorLayer = function() {
+      var rect = canvas.getBoundingClientRect();
+      self.cursorLayer.style.left = rect.left + 'px';
+      self.cursorLayer.style.top = rect.top + 'px';
+      self.cursorLayer.style.width = rect.width + 'px';
+      self.cursorLayer.style.height = rect.height + 'px';
+    };
+    this._positionCursorLayer();
+    this._pointerMove = function(event) {
+      if (!self.started || self.mode !== 'cooperate' || Date.now() - self.lastPointerSent < 40) return;
+      var rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      self.lastPointerSent = Date.now();
+      self._send({type: 'cursor', id: self.playerId, name: self.name, color: self._myColor(), x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))});
+    };
+    canvas.addEventListener('pointermove', this._pointerMove);
+    window.addEventListener('resize', this._positionCursorLayer);
+    window.addEventListener('scroll', this._positionCursorLayer, true);
+  }
   if (this.mode === 'cooperate') {
     game.inputStatus.addEventListener(Messages.TOOL_CLICKED, function(data) {
       var position = game.gameCanvas.canvasCoordinateToTileCoordinate(data.x, data.y);
       if (position) self._send({type: 'action', id: self.playerId, tool: game.inputStatus.toolName, x: position.x, y: position.y});
     });
-    this.cursorLayer.classList.add('cooperative');
+    [Messages.EVAL_REQUESTED, Messages.BUDGET_REQUESTED, Messages.DISASTER_REQUESTED, Messages.SETTINGS_WINDOW_REQUESTED, Messages.DEBUG_WINDOW_REQUESTED, Messages.SCREENSHOT_WINDOW_REQUESTED].forEach(function(eventName) {
+      game.inputStatus.addEventListener(eventName, function() {
+        if (!self._applyingRemoteWindow) self._send({type: 'window', event: eventName});
+      });
+    });
+    if (this.cursorLayer) this.cursorLayer.classList.add('cooperative');
   }
   document.getElementById('disasterSidebar').classList.toggle('hidden', this.mode !== 'versus');
   document.getElementById('competitiveStatus').classList.toggle('hidden', this.mode !== 'versus');
@@ -313,6 +342,7 @@ MultiplayerLobby.prototype._myColor = function() {
 MultiplayerLobby.prototype._renderCursor = function(message) {
   var canvas = document.getElementById('MicropolisCanvas');
   if (!this.cursorLayer || !canvas) return;
+  if (this._positionCursorLayer) this._positionCursorLayer();
   var cursor = this.cursorNodes[message.id];
   if (!cursor) {
     cursor = document.createElement('div');
@@ -323,8 +353,8 @@ MultiplayerLobby.prototype._renderCursor = function(message) {
   }
   cursor.querySelector('.remoteCursorName').textContent = message.name;
   cursor.style.color = message.color;
-  cursor.style.left = (message.x * canvas.clientWidth) + 'px';
-  cursor.style.top = (message.y * canvas.clientHeight) + 'px';
+  cursor.style.left = (message.x * canvas.getBoundingClientRect().width) + 'px';
+  cursor.style.top = (message.y * canvas.getBoundingClientRect().height) + 'px';
   cursor.style.display = 'block';
 };
 
@@ -440,6 +470,14 @@ MultiplayerLobby.prototype.leave = function(announce) {
   if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
   if (this.progressTimer) window.clearInterval(this.progressTimer);
   if (this.countdown) window.clearInterval(this.countdown);
+  if (this._pointerMove) {
+    var canvas = document.getElementById('MicropolisCanvas');
+    if (canvas) canvas.removeEventListener('pointermove', this._pointerMove);
+  }
+  if (this._positionCursorLayer) {
+    window.removeEventListener('resize', this._positionCursorLayer);
+    window.removeEventListener('scroll', this._positionCursorLayer, true);
+  }
   if (this.cursorLayer && this.cursorLayer.parentNode) this.cursorLayer.parentNode.removeChild(this.cursorLayer);
   document.getElementById('lobbyPanel').classList.add('hidden');
   document.getElementById('competitiveStatus').classList.add('hidden');
