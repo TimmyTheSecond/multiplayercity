@@ -261,6 +261,7 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
 
 
 Game.prototype.save = function() {
+  window.micropolisHasUnsavedChanges = false;
   var saveData = {name: this.name, everClicked: this.everClicked};
   BaseTool.save(saveData);
   this.simulation.save(saveData);
@@ -725,6 +726,7 @@ var tick = function() {
   if (!this.simulation.isPaused() && !$('#tooSmall').is(':visible')) {
     // Run the sim
     this.simulation.simTick();
+    window.micropolisHasUnsavedChanges = true;
   }
 
   // Run this even when paused: you can still build when paused
