@@ -224,6 +224,23 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     return;
   }
 
+  if (message.type === 'player-name') {
+    var renamedPlayer = this.players.find(function(player) { return player.id === message.id; });
+    if (renamedPlayer) {
+      renamedPlayer.name = String(message.name || '').slice(0, 15);
+      this._renderPlayers();
+      this._renderStandings();
+      this._fillDisasterTargets();
+      var remoteCursor = this.cursorNodes[message.id];
+      if (remoteCursor) {
+        var cursorName = remoteCursor.querySelector('.remoteCursorName');
+        if (cursorName) cursorName.textContent = renamedPlayer.name;
+      }
+    }
+    if (this.isHost) this._broadcastRoster();
+    return;
+  }
+
   if (message.type === 'roster') {
     this.players = message.players || [];
     this.mode = message.mode || this.mode;
@@ -504,6 +521,20 @@ MultiplayerLobby.prototype._attachGame = function(game) {
     this._sendSharedState();
     this.sharedStateTimer = window.setInterval(this._sendSharedState.bind(this), 1200);
   }
+};
+
+MultiplayerLobby.prototype.changePlayerName = function(name) {
+  name = String(name || '').trim().slice(0, 15);
+  if (!name || !this.started) return false;
+  this.name = name;
+  var own = this.players.find(function(player) { return player.id === this.playerId; }, this);
+  if (own) own.name = name;
+  this._send({type: 'player-name', id: this.playerId, name: name});
+  this._renderPlayers();
+  this._renderStandings();
+  this._fillDisasterTargets();
+  this._notify('Your player name is now ' + name + '.');
+  return true;
 };
 
 MultiplayerLobby.prototype._myColor = function() {
