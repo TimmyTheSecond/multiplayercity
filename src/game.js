@@ -161,7 +161,9 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
   var openSettingsWindow = makeWindowOpenHandler('settings', function() {
     return [{autoBudget: this.simulation.budget.autoBudget, autoBulldoze: BaseTool.getAutoBulldoze(),
              speed: this.defaultSpeed, disasters: this.simulation.disasterManager.disastersEnabled,
-             cityName: this.name, sharedMode: !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && this.multiplayerLobby.isHost)}];
+             cityName: this.name, sharedMode: !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && this.multiplayerLobby.isHost),
+             multiplayerActive: !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode !== 'singleplayer'),
+             playerName: this.multiplayerLobby ? this.multiplayerLobby.name : ''}];
   }.bind(this));
   this.handleSettingsRequest = function() {
     if (this._isMultiplayerGuest() && !this._isCooperativeGame()) {
@@ -394,6 +396,13 @@ Game.prototype.handleSettingsWindowClosure = function(actions) {
 
       case SettingsWindow.DISASTERS_CHANGED:
         this.simulation.disasterManager.disastersEnabled = a.data;
+        break;
+
+      case SettingsWindow.PLAYER_NAME:
+        if (this.multiplayerLobby && this.multiplayerLobby.started) {
+          var newPlayerName = String(a.data || '').trim().slice(0, 15);
+          if (newPlayerName) this.multiplayerLobby.changePlayerName(newPlayerName);
+        }
         break;
 
       case SettingsWindow.CITY_NAME:
