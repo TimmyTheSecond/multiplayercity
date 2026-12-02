@@ -104,6 +104,7 @@ function MultiplayerLobby(startGame) {
   this.game = null;
   this.cursorLayer = null;
   this.cursorNodes = {};
+  this.remoteCursorPositions = {};
   this.lastPointerSent = 0;
   this.lastProgressSent = 0;
   this._installUI();
@@ -365,11 +366,28 @@ MultiplayerLobby.prototype._attachGame = function(game) {
     this._pointerMove = function(event) {
       if (!self.started || self.mode !== 'cooperate' || Date.now() - self.lastPointerSent < 40) return;
       var rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      var gameCanvas = self.game && self.game.gameCanvas;
+      if (!rect.width || !rect.height || !gameCanvas || !gameCanvas._tileSet) return;
+
+      var origin = gameCanvas.getTileOrigin();
+      var tileWidth = gameCanvas._tileSet.tileWidth;
+      var canvasX = (event.clientX - rect.left) * (canvas.width / rect.width);
+      var canvasY = (event.clientY - rect.top) * (canvas.height / rect.height);
+
       self.lastPointerSent = Date.now();
-      self._send({type: 'cursor', id: self.playerId, name: self.name, color: self._myColor(), x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)), y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))});
+      self._send({
+        type: 'cursor',
+        id: self.playerId,
+        name: self.name,
+        color: self._myColor(),
+        mapX: origin.x + canvasX / tileWidth,
+        mapY: origin.y + canvasY / tileWidth
+      });
     };
     canvas.addEventListener('pointermove', this._pointerMove);
+    this.remoteCursorRefreshTimer = window.setInterval(function() {
+      self._refreshRemoteCursors();
+    }, 50);
     window.addEventListener('resize', this._positionCursorLayer);
     window.addEventListener('scroll', this._positionCursorLayer, true);
   }
@@ -394,9 +412,10 @@ MultiplayerLobby.prototype._myColor = function() {
 };
 
 MultiplayerLobby.prototype._renderCursor = function(message) {
-  var canvas = document.getElementById('MicropolisCanvas');
-  if (!this.cursorLayer || !canvas) return;
-  if (this._positionCursorLayer) this._positionCursorLayer();
+  if (!this.cursorLayer || !message || !Number.isFinite(message.mapX) || !Number.isFinite(message.mapY)) return;
+
+  this.remoteCursorPositions[message.id] = message;
+
   var cursor = this.cursorNodes[message.id];
   if (!cursor) {
     cursor = document.createElement('div');
@@ -405,11 +424,42 @@ MultiplayerLobby.prototype._renderCursor = function(message) {
     this.cursorLayer.appendChild(cursor);
     this.cursorNodes[message.id] = cursor;
   }
+
   cursor.querySelector('.remoteCursorName').textContent = message.name;
   cursor.style.color = message.color;
-  cursor.style.left = (message.x * canvas.getBoundingClientRect().width) + 'px';
-  cursor.style.top = (message.y * canvas.getBoundingClientRect().height) + 'px';
+  this._positionRemoteCursor(message.id);
+};
+
+MultiplayerLobby.prototype._positionRemoteCursor = function(playerId) {
+  var canvas = document.getElementById('MicropolisCanvas');
+  var gameCanvas = this.game && this.game.gameCanvas;
+  var message = this.remoteCursorPositions[playerId];
+  var cursor = this.cursorNodes[playerId];
+
+  if (!canvas || !gameCanvas || !gameCanvas._tileSet || !message || !cursor) return;
+
+  var origin = gameCanvas.getTileOrigin();
+  var tileWidth = gameCanvas._tileSet.tileWidth;
+  var rect = canvas.getBoundingClientRect();
+  var scaleX = rect.width / canvas.width;
+  var scaleY = rect.height / canvas.height;
+  var x = (message.mapX - origin.x) * tileWidth * scaleX;
+  var y = (message.mapY - origin.y) * tileWidth * scaleY;
+
+  if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
+    cursor.style.display = 'none';
+    return;
+  }
+
+  cursor.style.left = x + 'px';
+  cursor.style.top = y + 'px';
   cursor.style.display = 'block';
+};
+
+MultiplayerLobby.prototype._refreshRemoteCursors = function() {
+  Object.keys(this.remoteCursorPositions).forEach(function(playerId) {
+    this._positionRemoteCursor(playerId);
+  }, this);
 };
 
 MultiplayerLobby.prototype._applyAction = function(message) {
@@ -523,6 +573,7 @@ MultiplayerLobby.prototype.leave = function(announce) {
   if (this.directoryTimer) window.clearInterval(this.directoryTimer);
   if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
   if (this.progressTimer) window.clearInterval(this.progressTimer);
+  if (this.remoteCursorRefreshTimer) window.clearInterval(this.remoteCursorRefreshTimer);
   if (this.countdown) window.clearInterval(this.countdown);
   if (this._pointerMove) {
     var canvas = document.getElementById('MicropolisCanvas');
