@@ -330,6 +330,32 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
 
 MultiplayerLobby.prototype.setMap = function(map) { this.startMap = map; };
 
+MultiplayerLobby.prototype._applyPermissions = function() {
+  var active = !!(this.started && this.channel);
+  var guest = active && !this.isHost;
+  var budget = document.getElementById('budgetRequest');
+  var settings = document.getElementById('settingsRequest');
+  var pause = document.getElementById('pauseRequest');
+  var disaster = document.getElementById('disasterRequest');
+  if (budget) {
+    budget.disabled = guest;
+    budget.title = guest ? 'Only the host can edit the budget.' : '';
+  }
+  if (settings) {
+    settings.disabled = guest;
+    settings.title = guest ? 'Only the host can change settings.' : '';
+  }
+  if (pause) {
+    pause.disabled = guest;
+    pause.title = guest ? 'Only the host can pause the game.' : '';
+  }
+  if (disaster) {
+    var blocked = active && (guest || this.mode === 'versus');
+    disaster.disabled = blocked;
+    disaster.title = blocked ? (this.mode === 'versus' ? 'In Versus, disasters must target an opponent.' : 'Only the host can create disasters.') : '';
+  }
+};
+
 MultiplayerLobby.prototype._placeInviteButton = function() {
   var button = document.getElementById('invitePlayersButton');
   var controls = document.querySelector('#miscButtons .inner');
@@ -359,6 +385,7 @@ MultiplayerLobby.prototype.setGame = function(game) {
   this._placeInviteButton();
   var button = document.getElementById('invitePlayersButton');
   if (button) button.classList.remove('hidden');
+  this._applyPermissions();
 };
 
 MultiplayerLobby.prototype.inviteCurrentGame = function() {
@@ -378,6 +405,7 @@ MultiplayerLobby.prototype.inviteCurrentGame = function() {
   this.players = [{id: this.playerId, name: this.name, color: COLORS[0], population: 0, score: 0, cityClass: 'VILLAGE'}];
   this._openChannel();
   this._attachGame(this.game);
+  this._applyPermissions();
   this._showInvitePanel();
   this._notify('Your city is ready for friends to join using the code ' + this.room + '.');
 };
@@ -460,6 +488,7 @@ MultiplayerLobby.prototype._attachGame = function(game) {
   document.getElementById('disasterSidebar').classList.toggle('hidden', this.mode !== 'versus');
   document.getElementById('competitiveStatus').classList.toggle('hidden', this.mode !== 'versus');
   this._fillDisasterTargets();
+  this._applyPermissions();
   this._renderStandings();
   if (this.mode === 'versus' && this.goal === 'score') this._startCountdown();
   this.progressTimer = window.setInterval(this._sendProgress.bind(this), 1000);
