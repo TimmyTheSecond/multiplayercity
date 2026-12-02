@@ -584,13 +584,15 @@ MultiplayerLobby.prototype._applySharedState = function(message) {
   var state = message.state;
   try {
     this.game.simulation.load(state);
+    var evaluation = this.game.simulation.evaluation;
+    evaluation.getPopulation(this.game.simulation._census);
+    evaluation.getCityClass(evaluation.cityPop);
     this.game.name = state.name || this.game.name;
     if (state.defaultSpeed !== undefined) {
       this.game.defaultSpeed = state.defaultSpeed;
       this.game.simulation.setSpeed(state.defaultSpeed);
     }
     if (state.disastersEnabled !== undefined) this.game.simulation.disasterManager.disastersEnabled = state.disastersEnabled;
-    var evaluation = this.game.simulation.evaluation;
     var budget = this.game.simulation.budget;
     var date = this.game.simulation.getDate();
     var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
