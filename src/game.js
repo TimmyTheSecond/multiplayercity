@@ -160,7 +160,8 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
   // ... the settings window
   var openSettingsWindow = makeWindowOpenHandler('settings', function() {
     return [{autoBudget: this.simulation.budget.autoBudget, autoBulldoze: BaseTool.getAutoBulldoze(),
-             speed: this.defaultSpeed, disasters: this.simulation.disasterManager.disastersEnabled}];
+             speed: this.defaultSpeed, disasters: this.simulation.disasterManager.disastersEnabled,
+             cityName: this.name, sharedMode: !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && this.multiplayerLobby.isHost)}];
   }.bind(this));
   this.handleSettingsRequest = function() {
     if (this._isMultiplayerGuest()) {
@@ -389,6 +390,15 @@ Game.prototype.handleSettingsWindowClosure = function(actions) {
 
       case SettingsWindow.DISASTERS_CHANGED:
         this.simulation.disasterManager.disastersEnabled = a.data;
+        break;
+
+      case SettingsWindow.CITY_NAME:
+        if (this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && this.multiplayerLobby.isHost) {
+          this.name = String(a.data || '').trim().slice(0, 24) || this.name;
+          var nameElement = document.getElementById('name');
+          if (nameElement) nameElement.textContent = this.name;
+          this.multiplayerLobby._sendSharedState();
+        }
         break;
 
       default:
@@ -728,8 +738,10 @@ var tick = function() {
 
   if (!this.simulation.isPaused() && !$('#tooSmall').is(':visible')) {
     // Run the sim
-    this.simulation.simTick();
-    window.micropolisHasUnsavedChanges = true;
+    if (!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && !this.multiplayerLobby.isHost)) {
+      this.simulation.simTick();
+      window.micropolisHasUnsavedChanges = true;
+    }
   }
 
   // Run this even when paused: you can still build when paused
