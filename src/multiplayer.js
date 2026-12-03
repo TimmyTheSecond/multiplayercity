@@ -165,17 +165,22 @@ MultiplayerLobby.prototype._createRoom = function() {
 };
 
 MultiplayerLobby.prototype._joinRoom = function(code) {
-  if (!/^[A-Z0-9]{4,6}$/.test(code)) return this._status('Enter a valid 4–6 character lobby code.');
+  if (!/^[A-Z0-9]{4,6}$/.test(code)) return this._status('Invalid link. Enter a valid lobby code.');
   this.room = code;
   this.isHost = false;
+  this._joinConfirmed = false;
+  this.players = [];
   this._openChannel();
+  if (!this.channel) return this._status('Invalid link. This lobby could not be reached.');
   this._send({type: 'join', id: this.playerId, name: this.name});
-  this._showLobby();
-  this._status('Requesting to join lobby ' + code + '…');
+  this._status('Checking lobby link…');
   var self = this;
-  window.setTimeout(function() {
-    if (!self.players.length) self._status('No host answered. Check the code and make sure the host lobby is still open.');
-  }, 1300);
+  if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
+  this._joinTimeout = window.setTimeout(function() {
+    if (self._joinConfirmed) return;
+    self.leave(false);
+    self._status('Invalid link. No active lobby was found for that code.');
+  }, 2500);
 };
 
 MultiplayerLobby.prototype._openChannel = function() {
@@ -219,8 +224,11 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   }
 
   if (message.type === 'join-rejected' && message.target === this.playerId) {
+    if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
+    this._joinTimeout = null;
     this._status(message.reason);
     this.leave(false);
+    this._status(message.reason);
     return;
   }
 
@@ -272,6 +280,12 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this.players = message.players || [];
     this.mode = message.mode || this.mode;
     this.goal = message.goal || this.goal;
+    if (!this.isHost && !this._joinConfirmed) {
+      this._joinConfirmed = true;
+      if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
+      this._joinTimeout = null;
+      this._showLobby();
+    }
     this._renderPlayers();
     this._fillDisasterTargets();
     if (!this.started) this._status('Connected. Waiting for the host to start.');
@@ -861,6 +875,8 @@ MultiplayerLobby.prototype._applyDisaster = function(disaster, remote, playerNam
 
 MultiplayerLobby.prototype.leave = function(announce) {
   announce = announce !== false;
+  if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
+  this._joinTimeout = null;
   if (announce && this.channel) this._send({type: 'player-left', id: this.playerId});
   if (this.channel) this.channel.close();
   this.channel = null;
