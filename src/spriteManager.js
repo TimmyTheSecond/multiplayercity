@@ -113,6 +113,10 @@ SpriteManager.prototype.makeTornado = function(worldX, worldY, suppressEvent) {
   var sprite = this.getSprite(SpriteConstants.SPRITE_TORNADO);
   if (sprite !== null) {
     sprite.count = 200;
+    if (Number.isFinite(worldX) && Number.isFinite(worldY)) {
+      sprite.x = SpriteUtils.worldToPix(worldX);
+      sprite.y = SpriteUtils.worldToPix(worldY);
+    }
     if (!suppressEvent) this._emitEvent(Messages.TORNADO_SIGHTED, {trackable: true, x: sprite.worldX, y: sprite.worldY, sprite: sprite});
     return sprite;
   }
