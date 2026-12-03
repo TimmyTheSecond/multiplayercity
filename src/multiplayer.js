@@ -532,7 +532,7 @@ MultiplayerLobby.prototype._attachGame = function(game) {
   if (this.mode === 'cooperate') {
     game.inputStatus.addEventListener(Messages.TOOL_CLICKED, function(data) {
       var toolName = game.inputStatus.toolName;
-      if (toolName === 'query') return;
+      if (toolName === 'query' || game.inputStatus.currentTool === game.inputStatus.gameTools.query) return;
       var position = game.gameCanvas.canvasCoordinateToTileCoordinate(data.x, data.y);
       if (position) self._send({type: 'action', id: self.playerId, tool: toolName, x: position.x, y: position.y});
     });
@@ -624,9 +624,14 @@ MultiplayerLobby.prototype._refreshRemoteCursors = function() {
 MultiplayerLobby.prototype._applyAction = function(message) {
   if (!this.game || message.id === this.playerId || message.tool === 'query') return;
   var tool = this.game.inputStatus.gameTools[message.tool];
-  if (!tool || message.x < 0 || message.y < 0 || message.x >= this.game.gameMap.width || message.y >= this.game.gameMap.height) return;
-  tool.doTool(message.x, message.y, this.game.simulation.blockMaps);
-  tool.modifyIfEnoughFunding(this.game.simulation.budget);
+  if (!tool || tool === this.game.inputStatus.gameTools.query || message.tool === 'query' || message.x < 0 || message.y < 0 || message.x >= this.game.gameMap.width || message.y >= this.game.gameMap.height) return;
+  this.game._applyingRemoteMultiplayerAction = true;
+  try {
+    tool.doTool(message.x, message.y, this.game.simulation.blockMaps);
+    tool.modifyIfEnoughFunding(this.game.simulation.budget);
+  } finally {
+    this.game._applyingRemoteMultiplayerAction = false;
+  }
 };
 
 MultiplayerLobby.prototype.broadcastSharedMessage = function(message) {
