@@ -225,14 +225,18 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   }
 
   if (message.type === 'shared-disaster' && this.mode === 'cooperate') {
-    if (this.game && typeof message.disaster === 'string') this._applyDisaster(message.disaster, true);
+    if (this.game && typeof message.disaster === 'string') {
+      this._applyDisaster(message.disaster, true, message.playerName);
+    }
     return;
   }
 
   if (message.type === 'shared-disaster-request' && this.mode === 'cooperate' && this.isHost) {
     if (typeof message.disaster === 'string') {
-      this._applyDisaster(message.disaster, true);
-      this._send({type: 'shared-disaster', disaster: message.disaster});
+      var requestingPlayer = this.players.find(function(player) { return player.id === message.id; });
+      var requestingName = requestingPlayer ? requestingPlayer.name : 'A player';
+      this._applyDisaster(message.disaster, true, requestingName);
+      this._send({type: 'shared-disaster', disaster: message.disaster, playerName: requestingName});
     }
     return;
   }
@@ -813,15 +817,15 @@ MultiplayerLobby.prototype.requestSharedDisaster = function(disaster) {
   var allowed = ['Monster', 'Fire', 'Flood', 'Crash', 'Meltdown', 'Tornado'];
   if (allowed.indexOf(disaster) === -1) return false;
   if (this.isHost) {
-    this._applyDisaster(disaster, true);
-    this._send({type: 'shared-disaster', disaster: disaster});
+    this._applyDisaster(disaster, true, this.name);
+    this._send({type: 'shared-disaster', disaster: disaster, playerName: this.name});
   } else {
-    this._send({type: 'shared-disaster-request', disaster: disaster});
+    this._send({type: 'shared-disaster-request', id: this.playerId, disaster: disaster});
   }
   return true;
 };
 
-MultiplayerLobby.prototype._applyDisaster = function(disaster, local) {
+MultiplayerLobby.prototype._applyDisaster = function(disaster, local, playerName) {
   if (!this.game) return;
   var simulation = this.game.simulation;
   switch (disaster) {
@@ -831,8 +835,10 @@ MultiplayerLobby.prototype._applyDisaster = function(disaster, local) {
     case 'Crash': simulation.disasterManager.makeCrash(); break;
     case 'Meltdown': simulation.disasterManager.makeMeltdown(); break;
     case 'Tornado': simulation.spriteManager.makeTornado(); break;
+    default: return;
   }
-  if (local) this._status('Disaster ' + disaster + ' created.');
+  var actor = String(playerName || this.name || 'A player').slice(0, 15);
+  this._notify(actor + ' started a ' + disaster + ' disaster.');
 };
 
 MultiplayerLobby.prototype.leave = function(announce) {
