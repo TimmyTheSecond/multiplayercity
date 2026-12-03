@@ -515,7 +515,10 @@ Game.prototype.handleDisasterRequest = function() {
   }
   makeWindowOpenHandler('disaster').call(this);
 };
-Game.prototype.handleQueryRequest = makeWindowOpenHandler('query');
+Game.prototype.handleQueryRequest = function() {
+  if (this._applyingRemoteMultiplayerAction) return;
+  makeWindowOpenHandler('query').call(this);
+};
 Game.prototype.handleScreenshotRequest = makeWindowOpenHandler('screenshot');
 
 
