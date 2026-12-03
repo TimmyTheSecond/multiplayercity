@@ -626,7 +626,11 @@ var touchListener = function(e) {
 };
 
 
-Game.prototype.processFrontEndMessage = function(message) {
+Game.prototype.processFrontEndMessage = function(message, fromSharedMessage) {
+  if (!fromSharedMessage && this._isCooperativeGame() && this.multiplayerLobby && this.multiplayerLobby.isHost) {
+    this.multiplayerLobby.broadcastSharedMessage(message);
+  }
+
   var subject = message.subject;
   var d = new Date();
 
