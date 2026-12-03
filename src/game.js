@@ -630,6 +630,7 @@ var touchListener = function(e) {
 
 
 Game.prototype.processFrontEndMessage = function(message, fromSharedMessage) {
+  if (this._applyingSharedDisaster && Messages.DISASTER_MESSAGES.indexOf(message.subject) !== -1) return;
   if (!fromSharedMessage && this._isCooperativeGame() && this.multiplayerLobby && this.multiplayerLobby.isHost) {
     this.multiplayerLobby.broadcastSharedMessage(message);
   }
