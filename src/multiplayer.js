@@ -226,7 +226,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
 
   if (message.type === 'shared-disaster' && this.mode === 'cooperate') {
     if (this.game && typeof message.disaster === 'string') {
-      this._applyDisaster(message.disaster, true, message.playerName);
+      this._applyDisaster(message.disaster, true, message.playerName, message.position);
     }
     return;
   }
@@ -235,8 +235,9 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     if (typeof message.disaster === 'string') {
       var requestingPlayer = this.players.find(function(player) { return player.id === message.id; });
       var requestingName = requestingPlayer ? requestingPlayer.name : 'A player';
-      this._applyDisaster(message.disaster, true, requestingName);
-      this._send({type: 'shared-disaster', disaster: message.disaster, playerName: requestingName});
+      var position = this._applyDisaster(message.disaster, false, requestingName);
+      this._sendSharedState();
+      this._send({type: 'shared-disaster', disaster: message.disaster, playerName: requestingName, position: position});
     }
     return;
   }
@@ -643,9 +644,9 @@ MultiplayerLobby.prototype.broadcastSharedMessage = function(message) {
   var sharedMessage = {subject: message.subject};
   if (message.data && typeof message.data === 'object') {
     var data = {};
-    ['x', 'y', 'showable', 'trackable'].forEach(function(key) {
+    ['x', 'y'].forEach(function(key) {
       var value = message.data[key];
-      if (typeof value === 'number' || typeof value === 'boolean') data[key] = value;
+      if (typeof value === 'number' && Number.isFinite(value)) data[key] = value;
     });
     if (Object.keys(data).length) sharedMessage.data = data;
   }
@@ -817,28 +818,45 @@ MultiplayerLobby.prototype.requestSharedDisaster = function(disaster) {
   var allowed = ['Monster', 'Fire', 'Flood', 'Crash', 'Meltdown', 'Tornado'];
   if (allowed.indexOf(disaster) === -1) return false;
   if (this.isHost) {
-    this._applyDisaster(disaster, true, this.name);
-    this._send({type: 'shared-disaster', disaster: disaster, playerName: this.name});
+    var position = this._applyDisaster(disaster, false, this.name);
+    this._sendSharedState();
+    this._send({type: 'shared-disaster', disaster: disaster, playerName: this.name, position: position});
   } else {
     this._send({type: 'shared-disaster-request', id: this.playerId, disaster: disaster});
   }
   return true;
 };
 
-MultiplayerLobby.prototype._applyDisaster = function(disaster, local, playerName) {
-  if (!this.game) return;
+MultiplayerLobby.prototype._applyDisaster = function(disaster, remote, playerName, position) {
+  if (!this.game) return null;
   var simulation = this.game.simulation;
-  switch (disaster) {
-    case 'Monster': simulation.spriteManager.makeMonster(); break;
-    case 'Fire': simulation.disasterManager.makeFire(); break;
-    case 'Flood': simulation.disasterManager.makeFlood(); break;
-    case 'Crash': simulation.disasterManager.makeCrash(); break;
-    case 'Meltdown': simulation.disasterManager.makeMeltdown(); break;
-    case 'Tornado': simulation.spriteManager.makeTornado(); break;
-    default: return;
+  var spriteManager = simulation.spriteManager;
+  var previousSharedDisaster = this.game._applyingSharedDisaster;
+  this.game._applyingSharedDisaster = !!remote;
+  try {
+    switch (disaster) {
+      case 'Monster':
+        if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) spriteManager.makeMonsterAt(position.x, position.y);
+        else spriteManager.makeMonster();
+        break;
+      case 'Fire': simulation.disasterManager.makeFire(); break;
+      case 'Flood': simulation.disasterManager.makeFlood(); break;
+      case 'Crash': simulation.disasterManager.makeCrash(); break;
+      case 'Meltdown': simulation.disasterManager.makeMeltdown(); break;
+      case 'Tornado':
+        spriteManager.makeTornado(position && position.x, position && position.y, !!remote);
+        break;
+      default: return null;
+    }
+  } finally {
+    this.game._applyingSharedDisaster = previousSharedDisaster;
   }
+  var spriteType = disaster === 'Tornado' ? 6 : (disaster === 'Monster' ? 5 : null);
+  var sprite = spriteType === null ? null : spriteManager.getSprite(spriteType);
+  var result = sprite ? {x: sprite.worldX, y: sprite.worldY} : null;
   var actor = String(playerName || this.name || 'A player').slice(0, 15);
   this._notify(actor + ' started a ' + disaster + ' disaster.');
+  return result;
 };
 
 MultiplayerLobby.prototype.leave = function(announce) {
