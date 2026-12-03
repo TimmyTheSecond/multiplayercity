@@ -150,7 +150,18 @@ MultiplayerLobby.prototype._submit = function(event) {
   if (type === 'host') {
     this.mode = document.querySelector('input[name="multiplayerMode"]:checked').value;
     this.goal = document.querySelector('input[name="versusGoal"]:checked').value;
-    this.timeLimit = Number(document.getElementById('timeLimit').value) * 60;
+    this.timeLimit = 10 * 60;
+    if (this.mode === 'versus' && this.goal === 'population') {
+      var timeLimitInput = document.getElementById('timeLimit');
+      var timeLimitMinutes = Number(timeLimitInput.value);
+      if (timeLimitInput.value.trim() === '' || !Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 1 || timeLimitMinutes > 30) {
+        timeLimitInput.setCustomValidity('Enter a whole number from 1 to 30.');
+        timeLimitInput.reportValidity();
+        timeLimitInput.addEventListener('input', function() { timeLimitInput.setCustomValidity(''); }, {once: true});
+        return;
+      }
+      this.timeLimit = timeLimitMinutes * 60;
+    }
     this._createRoom();
   } else {
     this._joinRoom(document.getElementById('lobbyCode').value.trim().toUpperCase());
