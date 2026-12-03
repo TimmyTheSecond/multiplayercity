@@ -302,6 +302,10 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   if (message.type === 'cursor' && this.mode === 'cooperate') { this._renderCursor(message); return; }
   if (message.type === 'action' && this.mode === 'cooperate') { this._applyAction(message); return; }
   if (message.type === 'shared-state' && this.mode === 'cooperate' && !this.isHost) { this._applySharedState(message); return; }
+  if (message.type === 'shared-notification' && this.mode === 'cooperate' && !this.isHost) {
+    if (this.game && message.message && typeof message.message.subject === 'string') this.game.processFrontEndMessage(message.message, true);
+    return;
+  }
 
   if (message.type === 'progress') {
     var player = this.players.find(function(entry) { return entry.id === message.id; });
@@ -527,8 +531,10 @@ MultiplayerLobby.prototype._attachGame = function(game) {
   }
   if (this.mode === 'cooperate') {
     game.inputStatus.addEventListener(Messages.TOOL_CLICKED, function(data) {
+      var toolName = game.inputStatus.toolName;
+      if (toolName === 'query') return;
       var position = game.gameCanvas.canvasCoordinateToTileCoordinate(data.x, data.y);
-      if (position) self._send({type: 'action', id: self.playerId, tool: game.inputStatus.toolName, x: position.x, y: position.y});
+      if (position) self._send({type: 'action', id: self.playerId, tool: toolName, x: position.x, y: position.y});
     });
     if (this.cursorLayer) this.cursorLayer.classList.add('cooperative');
   }
@@ -616,11 +622,25 @@ MultiplayerLobby.prototype._refreshRemoteCursors = function() {
 };
 
 MultiplayerLobby.prototype._applyAction = function(message) {
-  if (!this.game || message.id === this.playerId) return;
+  if (!this.game || message.id === this.playerId || message.tool === 'query') return;
   var tool = this.game.inputStatus.gameTools[message.tool];
   if (!tool || message.x < 0 || message.y < 0 || message.x >= this.game.gameMap.width || message.y >= this.game.gameMap.height) return;
   tool.doTool(message.x, message.y, this.game.simulation.blockMaps);
   tool.modifyIfEnoughFunding(this.game.simulation.budget);
+};
+
+MultiplayerLobby.prototype.broadcastSharedMessage = function(message) {
+  if (!this.isHost || !this.started || this.mode !== 'cooperate' || !message || typeof message.subject !== 'string') return;
+  var sharedMessage = {subject: message.subject};
+  if (message.data && typeof message.data === 'object') {
+    var data = {};
+    ['x', 'y', 'showable', 'trackable'].forEach(function(key) {
+      var value = message.data[key];
+      if (typeof value === 'number' || typeof value === 'boolean') data[key] = value;
+    });
+    if (Object.keys(data).length) sharedMessage.data = data;
+  }
+  this._send({type: 'shared-notification', message: sharedMessage});
 };
 
 MultiplayerLobby.prototype._sendSharedState = function() {
