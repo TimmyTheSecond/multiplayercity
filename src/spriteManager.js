@@ -109,19 +109,20 @@ SpriteManager.prototype.makeSprite = function(type, x, y) {
 };
 
 
-SpriteManager.prototype.makeTornado = function() {
+SpriteManager.prototype.makeTornado = function(worldX, worldY, suppressEvent) {
   var sprite = this.getSprite(SpriteConstants.SPRITE_TORNADO);
   if (sprite !== null) {
     sprite.count = 200;
-    this._emitEvent(Messages.TORNADO_SIGHTED, {trackable: true, x: sprite.worldX, y: sprite.worldY, sprite: sprite});
-    return;
+    if (!suppressEvent) this._emitEvent(Messages.TORNADO_SIGHTED, {trackable: true, x: sprite.worldX, y: sprite.worldY, sprite: sprite});
+    return sprite;
   }
 
-  var x = Random.getRandom(SpriteUtils.worldToPix(this.map.width) - 800) + 400;
-  var y = Random.getRandom(SpriteUtils.worldToPix(this.map.height) - 200) + 100;
+  var x = Number.isFinite(worldX) && Number.isFinite(worldY) ? SpriteUtils.worldToPix(worldX) : Random.getRandom(SpriteUtils.worldToPix(this.map.width) - 800) + 400;
+  var y = Number.isFinite(worldX) && Number.isFinite(worldY) ? SpriteUtils.worldToPix(worldY) : Random.getRandom(SpriteUtils.worldToPix(this.map.height) - 200) + 100;
 
   sprite = this.makeSprite(SpriteConstants.SPRITE_TORNADO, x, y);
-  this._emitEvent(Messages.TORNADO_SIGHTED, {trackable: true, x: sprite.worldX, y: sprite.worldY, sprite: sprite});
+  if (!suppressEvent) this._emitEvent(Messages.TORNADO_SIGHTED, {trackable: true, x: sprite.worldX, y: sprite.worldY, sprite: sprite});
+  return sprite;
 };
 
 
