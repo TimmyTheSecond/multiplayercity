@@ -99,7 +99,13 @@ MultiplayerLobby.prototype._installUI = function() {
   launch.className = 'width140 block margin10';
   launch.type = 'button';
   launch.textContent = 'Multiplayer';
-  document.getElementById('splashButtons').appendChild(launch);
+  var splashButtons = document.getElementById('splashButtons');
+  var issuesButton = document.getElementById('splashIssues');
+  if (issuesButton && issuesButton.parentNode === splashButtons) {
+    splashButtons.insertBefore(launch, issuesButton);
+  } else {
+    splashButtons.appendChild(launch);
+  }
   launch.addEventListener('click', function() {
     document.getElementById('splash').style.display = 'none';
     document.getElementById('multiplayerMenu').classList.remove('hidden');
