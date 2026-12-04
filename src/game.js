@@ -265,13 +265,13 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
 }
 
 
-Game.prototype.save = function() {
-  window.micropolisHasUnsavedChanges = false;
+Game.prototype.save = function(slotId, slotName) {
   var saveData = {name: this.name, everClicked: this.everClicked};
   BaseTool.save(saveData);
   this.simulation.save(saveData);
-
-  Storage.saveGame(saveData);
+  var savedSlot = Storage.saveSlot(slotId, slotName || this.name, saveData);
+  window.micropolisHasUnsavedChanges = false;
+  return savedSlot;
 };
 
 
@@ -594,10 +594,17 @@ Game.prototype.handleTool = function(data) {
 
 
 Game.prototype.handleSave = function() {
-  this.save();
+  if (this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'versus') {
+    this._notifyPermissionDenied('Saving is disabled in Competitive matches.');
+    return;
+  }
+  if (!Storage.canStore) {
+    this._notifyPermissionDenied('Your browser does not support local saves.');
+    return;
+  }
   this.dialogOpen = true;
   this._openWindow = 'saveWindow';
-  this.saveWindow.open();
+  this.saveWindow.open(this);
 };
 
 
