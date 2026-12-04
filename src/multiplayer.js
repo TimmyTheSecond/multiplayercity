@@ -361,6 +361,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._renderPlayers();
     this._renderStandings();
     this._refreshSpectateOptions();
+    if (this.spectatingPlayerId === message.id) this._returnToOwnCity();
     if (message.id === this.playerId) this._markEliminated(message.name || this.name);
     else this._notify((message.name || 'A player') + ' was eliminated.');
     return;
@@ -954,6 +955,10 @@ MultiplayerLobby.prototype._markEliminated = function(playerName) {
     if (pauseButton) pauseButton.disabled = true;
   }
   if (this.progressTimer) window.clearInterval(this.progressTimer);
+  if (this.spectateStateTimer) {
+    Object.keys(this.spectators).forEach(function(spectatorId) { this._sendSpectateSnapshot(spectatorId); }, this);
+    window.clearInterval(this.spectateStateTimer);
+  }
   this._showSpectateControls();
   this._notify((playerName || this.name) + ' has been eliminated. You can spectate the remaining players.');
 };
