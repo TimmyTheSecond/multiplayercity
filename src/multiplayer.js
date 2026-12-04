@@ -146,10 +146,14 @@ MultiplayerLobby.prototype._updateOptions = function() {
   var type = document.querySelector('input[name="matchType"]:checked').value;
   var joining = type === 'join';
   var versus = !joining && document.querySelector('input[name="multiplayerMode"]:checked').value === 'versus';
+  var population = versus && document.querySelector('input[name="versusGoal"]:checked').value === 'population';
+  var populationRule = population ? document.querySelector('input[name="populationRule"]:checked').value : 'timed';
   document.getElementById('lobbyCodeRow').classList.toggle('hidden', !joining);
   document.getElementById('multiplayerModeOptions').classList.toggle('hidden', joining);
   document.getElementById('versusOptions').classList.toggle('hidden', !versus);
-  document.getElementById('timeLimitRow').classList.toggle('hidden', !versus || !['population'].includes(document.querySelector('input[name="versusGoal"]:checked').value));
+  document.getElementById('populationRuleOptions').classList.toggle('hidden', !population);
+  document.getElementById('timeLimitRow').classList.toggle('hidden', !population || populationRule !== 'timed');
+  document.getElementById('populationTargetRow').classList.toggle('hidden', !population || populationRule !== 'target');
   document.getElementById('startMultiplayer').textContent = joining ? 'Join lobby' : 'Create lobby';
 };
 
@@ -164,16 +168,31 @@ MultiplayerLobby.prototype._submit = function(event) {
     this.mode = document.querySelector('input[name="multiplayerMode"]:checked').value;
     this.goal = document.querySelector('input[name="versusGoal"]:checked').value;
     this.timeLimit = 10 * 60;
+    this.populationTarget = 10000;
     if (this.mode === 'versus' && this.goal === 'population') {
-      var timeLimitInput = document.getElementById('timeLimit');
-      var timeLimitMinutes = Number(timeLimitInput.value);
-      if (timeLimitInput.value.trim() === '' || !Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 1 || timeLimitMinutes > 30) {
-        timeLimitInput.setCustomValidity('Enter a whole number from 1 to 30.');
-        timeLimitInput.reportValidity();
-        timeLimitInput.addEventListener('input', function() { timeLimitInput.setCustomValidity(''); }, {once: true});
-        return;
+      var populationRule = document.querySelector('input[name="populationRule"]:checked').value;
+      if (populationRule === 'target') {
+        this.goal = 'population-target';
+        var populationTargetInput = document.getElementById('populationTarget');
+        var populationTarget = Number(populationTargetInput.value);
+        if (populationTargetInput.value.trim() === '' || !Number.isInteger(populationTarget) || populationTarget < 1 || populationTarget > 1000000) {
+          populationTargetInput.setCustomValidity('Enter a whole number from 1 to 1,000,000.');
+          populationTargetInput.reportValidity();
+          populationTargetInput.addEventListener('input', function() { populationTargetInput.setCustomValidity(''); }, {once: true});
+          return;
+        }
+        this.populationTarget = populationTarget;
+      } else {
+        var timeLimitInput = document.getElementById('timeLimit');
+        var timeLimitMinutes = Number(timeLimitInput.value);
+        if (timeLimitInput.value.trim() === '' || !Number.isInteger(timeLimitMinutes) || timeLimitMinutes < 1 || timeLimitMinutes > 30) {
+          timeLimitInput.setCustomValidity('Enter a whole number from 1 to 30.');
+          timeLimitInput.reportValidity();
+          timeLimitInput.addEventListener('input', function() { timeLimitInput.setCustomValidity(''); }, {once: true});
+          return;
+        }
+        this.timeLimit = timeLimitMinutes * 60;
       }
-      this.timeLimit = timeLimitMinutes * 60;
     }
     this._createRoom();
   } else {
@@ -348,6 +367,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this.mode = message.mode;
     this.goal = message.goal;
     this.timeLimit = message.timeLimit;
+    this.populationTarget = Number(message.populationTarget) || 10000;
     this._launch(message.map, message.cityName, message.startedAt);
     return;
   }
@@ -444,7 +464,7 @@ MultiplayerLobby.prototype.start = function() {
   var saveData = {};
   this.startMap.save(saveData);
   this.matchStartedAt = Date.now();
-  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, startedAt: this.matchStartedAt, cityName: 'Shared City', map: saveData});
+  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, populationTarget: this.populationTarget, startedAt: this.matchStartedAt, cityName: 'Shared City', map: saveData});
   this._launch(saveData, 'Shared City', this.matchStartedAt);
 };
 
@@ -841,7 +861,7 @@ MultiplayerLobby.prototype._renderStandings = function() {
   if (!target) return;
   target.innerHTML = this.players.map(function(player) {
     var population = Number(player.population || 0);
-    var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : Math.max(0, Math.min(100, population / 10000 * 100));
+    var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : this.goal === 'population-target' ? Math.min(100, population / Math.max(1, this.populationTarget || 10000) * 100) : Math.max(0, Math.min(100, population / 10000 * 100));
     var status = player.lastStanding ? ' — Last standing' : (player.finished ? ' — Finished' : (player.eliminated ? ' — Bankrupt' : ''));
     var stat = 'Population ' + population.toLocaleString() + status;
     return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
@@ -870,7 +890,7 @@ MultiplayerLobby.prototype._checkGoal = function(message) {
     this._checkLastStanding();
     return;
   }
-  var won = this.goal === 'town' ? message.progress.population >= GOAL_POPULATION.town : this.goal === 'city' ? message.progress.population >= GOAL_POPULATION.city : false;
+  var won = this.goal === 'town' ? message.progress.population >= GOAL_POPULATION.town : this.goal === 'city' ? message.progress.population >= GOAL_POPULATION.city : this.goal === 'population-target' ? message.progress.population >= this.populationTarget : false;
   if (won) {
     activePlayer.finished = true;
     activePlayer.eliminated = false;
