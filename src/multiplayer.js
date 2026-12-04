@@ -447,6 +447,7 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   this.game.multiplayerLobby = this;
   this.currentCityGame = true;
   this._attachGame(this.game);
+  this._setCityControlsLocked(false);
   this._placeInviteButton();
   var inviteButton = document.getElementById('invitePlayersButton');
   if (inviteButton) inviteButton.classList.toggle('hidden', this.mode !== 'cooperate' || !this.isHost);
@@ -508,6 +509,12 @@ MultiplayerLobby.prototype._placeInviteButton = function() {
   wrapper.appendChild(button);
 };
 
+MultiplayerLobby.prototype._setCityControlsLocked = function(locked) {
+  document.querySelectorAll('.toolButton, #budgetRequest, #settingsRequest, #disasterRequest, #pauseRequest, #debugRequest, #saveRequest').forEach(function(control) {
+    control.disabled = !!locked;
+  });
+};
+
 MultiplayerLobby.prototype.setGame = function(game) {
   this.game = game;
   game.multiplayerLobby = this;
@@ -518,6 +525,7 @@ MultiplayerLobby.prototype.setGame = function(game) {
   var button = document.getElementById('invitePlayersButton');
   if (button) button.classList.remove('hidden');
   this._applyPermissions();
+  this._setCityControlsLocked(false);
 };
 
 MultiplayerLobby.prototype.inviteCurrentGame = function() {
@@ -841,6 +849,8 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
     if (!this.ownSpectateSnapshot) this.ownSpectateSnapshot = this._createSpectateSnapshot();
     this.game.multiplayerReadOnly = true;
     this.game.isPaused = true;
+    this._setCityControlsLocked(true);
+    this._setCityControlsLocked(true);
     if (this.game.inputStatus) this.game.inputStatus.clearTool();
     var pauseButton = document.getElementById('pauseRequest');
     if (pauseButton) pauseButton.disabled = true;
