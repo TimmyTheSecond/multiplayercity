@@ -978,6 +978,11 @@ MultiplayerLobby.prototype._markEliminated = function(playerName) {
     this.game.multiplayerReadOnly = true;
     this.game.isPaused = true;
     this._setCityControlsLocked(true);
+    if (this.game.dialogOpen && this.game._openWindow && this.game[this.game._openWindow]) {
+      try { this.game[this.game._openWindow].close(); } catch (error) {}
+      this.game.dialogOpen = false;
+      this.game._openWindow = null;
+    }
     if (this.game.inputStatus) this.game.inputStatus.clearTool();
     var pauseButton = document.getElementById('pauseRequest');
     if (pauseButton) pauseButton.disabled = true;
