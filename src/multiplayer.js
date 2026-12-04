@@ -359,6 +359,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   }
   if (message.type === 'player-eliminated' && this.mode === 'versus') {
     this.players = this.players.filter(function(player) { return player.id !== message.id; });
+    delete this.spectators[message.id];
     this._renderPlayers();
     this._renderStandings();
     this._refreshSpectateOptions();
@@ -827,6 +828,7 @@ MultiplayerLobby.prototype._checkGoal = function(message) {
     this._renderPlayers();
     this._renderStandings();
     this._refreshSpectateOptions();
+    this._fillDisasterTargets();
     if (message.id === this.playerId) this._markEliminated(eliminatedName);
     else this._notify(eliminatedName + ' was eliminated.');
     this._broadcastRoster();
