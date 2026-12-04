@@ -446,8 +446,8 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   this.game = this.startGame(map, cityName || 'MyTown', this);
   this.game.multiplayerLobby = this;
   this.currentCityGame = true;
-  this._attachGame(this.game);
   this._setCityControlsLocked(false);
+  this._attachGame(this.game);
   this._placeInviteButton();
   var inviteButton = document.getElementById('invitePlayersButton');
   if (inviteButton) inviteButton.classList.toggle('hidden', this.mode !== 'cooperate' || !this.isHost);
@@ -850,7 +850,6 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
     this.game.multiplayerReadOnly = true;
     this.game.isPaused = true;
     this._setCityControlsLocked(true);
-    this._setCityControlsLocked(true);
     if (this.game.inputStatus) this.game.inputStatus.clearTool();
     var pauseButton = document.getElementById('pauseRequest');
     if (pauseButton) pauseButton.disabled = true;
@@ -960,6 +959,7 @@ MultiplayerLobby.prototype._markEliminated = function(playerName) {
     this.ownSpectateSnapshot = this._createSpectateSnapshot();
     this.game.multiplayerReadOnly = true;
     this.game.isPaused = true;
+    this._setCityControlsLocked(true);
     if (this.game.inputStatus) this.game.inputStatus.clearTool();
     var pauseButton = document.getElementById('pauseRequest');
     if (pauseButton) pauseButton.disabled = true;
