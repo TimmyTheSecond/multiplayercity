@@ -46,6 +46,7 @@ var getSaveSlot = function(id) {
 };
 
 var saveSlot = function(id, name, gameData) {
+  getSaveSlots.call(this);
   var slots = readSlots.call(this);
   var existing = id ? slots.find(function(slot) { return slot.id === id; }) : null;
   if (!existing && slots.length >= this.MAX_SAVES) throw new Error('You can only have 20 saved games.');
