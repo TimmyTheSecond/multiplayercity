@@ -894,17 +894,49 @@ MultiplayerLobby.prototype._checkLastStanding = function() {
   if (!this.isHost || this.roundEnded) return;
   var active = this.players.filter(function(player) { return !player.finished && !player.eliminated; });
   if (active.length <= 1) {
-    var last = active[0] || null;
-    this._announceWinner(last ? last.name : 'No winner', 'last-player', '');
+    if (active.length === 1) {
+      active[0].lastStanding = true;
+      active[0].status = 'Last place';
+    }
+    var finishers = this.players.filter(function(player) { return player.finished && Number.isFinite(Number(player.finishTime)); });
+    finishers.sort(function(a, b) { return Number(a.finishTime) - Number(b.finishTime); });
+    var winningTime = finishers.length ? Number(finishers[0].finishTime) : null;
+    var winners = winningTime === null ? [] : finishers.filter(function(player) { return Number(player.finishTime) === winningTime; });
+    var winnerName = winners.length === 1 ? winners[0].name : winners.length > 1 ? (winners.length > 2 ? 'Multiple people came first' : winners[0].name + ' and ' + winners[1].name) : 'No winner';
+    this._announceWinner(winnerName, 'last-player', '');
   }
 };
 
 MultiplayerLobby.prototype._announceWinner = function(name, reason, loser) {
   if (this.roundEnded) return;
   var active = this.players.filter(function(player) { return !player.finished && !player.eliminated; });
-  if (active.length === 1) {
-    active[0].lastStanding = true;
-    active[0].status = 'Last standing';
+  if (this.goal === 'population') {
+    var highestPopulation = this.players.reduce(function(highest, player) {
+      return Math.max(highest, Number(player.population || player.finishPopulation || 0));
+    }, 0);
+    var populationWinners = this.players.filter(function(player) {
+      return Number(player.population || player.finishPopulation || 0) === highestPopulation;
+    });
+    this.players.forEach(function(player) {
+      player.winner = populationWinners.indexOf(player) !== -1;
+      player.lastStanding = false;
+      if (player.winner) player.status = 'Winner';
+    });
+    name = populationWinners.length > 2 ? 'Multiple people came first' : populationWinners.map(function(player) { return player.name; }).join(' and ') || 'No winner';
+  } else if (reason === 'last-player' || reason === 'forfeit') {
+    if (active.length === 1) {
+      active[0].lastStanding = true;
+      active[0].status = 'Last place';
+    }
+    var finishers = this.players.filter(function(player) { return player.finished && Number.isFinite(Number(player.finishTime)); });
+    finishers.sort(function(a, b) { return Number(a.finishTime) - Number(b.finishTime); });
+    var firstTime = finishers.length ? Number(finishers[0].finishTime) : null;
+    var winners = firstTime === null ? [] : finishers.filter(function(player) { return Number(player.finishTime) === firstTime; });
+    this.players.forEach(function(player) {
+      player.winner = winners.indexOf(player) !== -1;
+      if (player.winner) player.status = 'Winner';
+    });
+    name = winners.length > 2 ? 'Multiple people came first' : winners.map(function(player) { return player.name; }).join(' and ') || 'No winner';
   } else {
     var matchWinner = this.players.find(function(player) { return player.name === name; });
     if (matchWinner) {
@@ -944,11 +976,9 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   if (sidebar) sidebar.classList.add('hidden');
   var result = document.getElementById('multiplayerResult');
   if (result) {
-    var text = name + ' wins!';
-    if (reason === 'bankruptcy') text = loser + ' went bankrupt. ' + loser + ' lost — ' + name + ' wins!';
-    else if (reason === 'forfeit') text = loser + ' left the Competitive game. ' + name + ' wins automatically!';
-    else if (reason === 'goal') text = name + ' wins the Competitive game!';
-    else if (reason === 'last-player') text = name + ' is the last player remaining and wins!';
+    var text = name && name !== 'No winner' ? name + ' won!' : 'The Competitive game has ended.';
+    if (reason === 'bankruptcy' && loser) text = loser + ' went bankrupt. ' + text;
+    else if (reason === 'forfeit' && loser) text = loser + ' left the Competitive game. ' + text;
     result.textContent = text;
     result.classList.remove('hidden');
   }
@@ -964,12 +994,17 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
   var rows = document.getElementById('competitiveLeaderboardRows');
   var winner = document.getElementById('competitiveLeaderboardWinner');
   if (!panel || !rows) return;
+  var populationMode = this.goal === 'population';
   var ordered = this.players.slice().sort(function(a, b) {
-    if (!!a.lastStanding !== !!b.lastStanding) return a.lastStanding ? -1 : 1;
+    if (populationMode) {
+      return Number(b.population || b.finishPopulation || 0) - Number(a.population || a.finishPopulation || 0);
+    }
+    if (!!a.lastStanding !== !!b.lastStanding) return a.lastStanding ? 1 : -1;
     if (!!a.winner !== !!b.winner) return a.winner ? -1 : 1;
     if (a.finished && b.finished) return Number(a.finishTime || 0) - Number(b.finishTime || 0);
     if (a.finished !== b.finished) return a.finished ? -1 : 1;
-    if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
+    if (a.lastStanding) return 1;
+    if (b.lastStanding) return -1;
     return Number(b.population || 0) - Number(a.population || 0);
   });
   var formatTime = function(seconds) {
@@ -980,15 +1015,14 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     return minutes + ':' + String(remainder).padStart(2, '0');
   };
   rows.innerHTML = ordered.map(function(player, index) {
-    var result = player.lastStanding ? 'Last standing' : (player.winner ? 'Winner' : (player.status || (player.finished ? 'Finished' : (player.eliminated ? 'Bankrupt' : 'Did not finish'))));
-    var time = player.lastStanding ? 'Last standing' : (player.finished ? (this.goal === 'population' ? '—' : formatTime(player.finishTime)) : '—');
+    var time = populationMode ? '—' : (player.finished ? formatTime(player.finishTime) : '—');
     var population = Number(player.population || player.finishPopulation || 0).toLocaleString();
     var cityClass = safeText(player.cityClass || '—');
     var score = Number(player.score || player.finishScore || 0).toLocaleString();
     var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
-    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(result) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td></tr>';
-  }, this).join('');
-  if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' is the last player standing!' : 'The Competitive game has ended.';
+    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td></tr>';
+  }).join('');
+  if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
   panel.classList.remove('hidden');
 };
 
