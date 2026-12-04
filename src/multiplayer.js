@@ -351,9 +351,6 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   }
 
   if (message.type === 'cursor' && (this.mode === 'cooperate' || (this.mode === 'versus' && message.id === this.spectatingPlayerId))) {
-    if (this.mode === 'versus' && this.spectatingPlayerId === message.id && this.game && Number.isFinite(message.originX) && Number.isFinite(message.originY)) {
-      try { this.game.gameCanvas.moveTo(message.originX, message.originY); } catch (error) {}
-    }
     this._renderCursor(message);
     return;
   }
