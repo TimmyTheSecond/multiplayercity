@@ -433,7 +433,17 @@ MultiplayerLobby.prototype.start = function() {
 
 MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   this.started = true;
+  this.roundEnded = false;
   this.eliminated = false;
+  this.spectatingPlayerId = null;
+  this.ownSpectateSnapshot = null;
+  this.spectators = Object.create(null);
+  var oldSpectateControls = document.getElementById('spectateControls');
+  if (oldSpectateControls) oldSpectateControls.classList.add('hidden');
+  var oldResult = document.getElementById('multiplayerResult');
+  if (oldResult) oldResult.classList.add('hidden');
+  var returnButton = document.getElementById('returnToOwnCityButton');
+  if (returnButton) returnButton.classList.add('hidden');
   document.getElementById('lobbyPanel').classList.add('hidden');
   document.getElementById('multiplayerMenu').classList.add('hidden');
   var splash = document.getElementById('splash');
