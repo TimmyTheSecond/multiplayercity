@@ -905,6 +905,12 @@ MultiplayerLobby.prototype._announceWinner = function(name, reason, loser) {
   if (active.length === 1) {
     active[0].lastStanding = true;
     active[0].status = 'Last standing';
+  } else {
+    var matchWinner = this.players.find(function(player) { return player.name === name; });
+    if (matchWinner) {
+      matchWinner.winner = true;
+      matchWinner.status = 'Winner';
+    }
   }
   this._send({type: 'competitive-complete', name: name, reason: reason || 'last-player', loser: loser || '', players: this.players});
   this._endRound(name, reason || 'last-player', loser || '');
@@ -960,6 +966,7 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
   if (!panel || !rows) return;
   var ordered = this.players.slice().sort(function(a, b) {
     if (!!a.lastStanding !== !!b.lastStanding) return a.lastStanding ? -1 : 1;
+    if (!!a.winner !== !!b.winner) return a.winner ? -1 : 1;
     if (a.finished && b.finished) return Number(a.finishTime || 0) - Number(b.finishTime || 0);
     if (a.finished !== b.finished) return a.finished ? -1 : 1;
     if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
@@ -973,7 +980,7 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     return minutes + ':' + String(remainder).padStart(2, '0');
   };
   rows.innerHTML = ordered.map(function(player, index) {
-    var result = player.lastStanding ? 'Last standing' : (player.status || (player.finished ? 'Finished' : (player.eliminated ? 'Bankrupt' : 'Did not finish')));
+    var result = player.lastStanding ? 'Last standing' : (player.winner ? 'Winner' : (player.status || (player.finished ? 'Finished' : (player.eliminated ? 'Bankrupt' : 'Did not finish'))));
     var time = player.lastStanding ? 'Last standing' : (player.finished ? (this.goal === 'population' ? '—' : formatTime(player.finishTime)) : '—');
     var population = Number(player.population || player.finishPopulation || 0).toLocaleString();
     var cityClass = safeText(player.cityClass || '—');
