@@ -88,6 +88,7 @@ function MultiplayerLobby(startGame) {
   this.remoteCursorPositions = {};
   this.spectators = Object.create(null);
   this.spectatingPlayerId = null;
+  this.eliminated = false;
   this.ownSpectateSnapshot = null;
   this.roundEnded = false;
   this.currentCityGame = false;
@@ -326,6 +327,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._refreshSpectateOptions();
     this._fillDisasterTargets();
     if (this.spectatingPlayerId === message.id) this._returnToOwnCity();
+    if (this.mode === 'versus' && !this.isHost && this.players.length && this.players[0].id === this.playerId) this.isHost = true;
     if (this.isHost) this._broadcastRoster();
     if (this.started && this.mode === 'versus' && !this.roundEnded) {
       if (this.players.length === 1) {
@@ -347,14 +349,23 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     return;
   }
 
-  if (message.type === 'cursor' && (this.mode === 'cooperate' || (this.mode === 'versus' && this.roundEnded && message.id === this.spectatingPlayerId))) {
+  if (message.type === 'cursor' && (this.mode === 'cooperate' || (this.mode === 'versus' && message.id === this.spectatingPlayerId))) {
     if (this.mode === 'versus' && this.spectatingPlayerId === message.id && this.game && Number.isFinite(message.originX) && Number.isFinite(message.originY)) {
       try { this.game.gameCanvas.moveTo(message.originX, message.originY); } catch (error) {}
     }
     this._renderCursor(message);
     return;
   }
-  if (message.type === 'spectate-request' && message.targetPlayer === this.playerId && this.mode === 'versus' && this.roundEnded) {
+  if (message.type === 'player-eliminated' && this.mode === 'versus') {
+    this.players = this.players.filter(function(player) { return player.id !== message.id; });
+    this._renderPlayers();
+    this._renderStandings();
+    this._refreshSpectateOptions();
+    if (message.id === this.playerId) this._markEliminated(message.name || this.name);
+    else this._notify((message.name || 'A player') + ' was eliminated.');
+    return;
+  }
+  if (message.type === 'spectate-request' && message.targetPlayer === this.playerId && this.mode === 'versus' && this.game) {
     this.spectators[message.requester] = true;
     this._sendSpectateSnapshot(message.requester);
     return;
@@ -410,6 +421,7 @@ MultiplayerLobby.prototype.start = function() {
   if (!this.isHost || this.started) return;
   this.started = true;
   this.roundEnded = false;
+  this.eliminated = false;
   var saveData = {};
   this.startMap.save(saveData);
   this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, cityName: 'Shared City', map: saveData});
@@ -418,6 +430,7 @@ MultiplayerLobby.prototype.start = function() {
 
 MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   this.started = true;
+  this.eliminated = false;
   document.getElementById('lobbyPanel').classList.add('hidden');
   document.getElementById('multiplayerMenu').classList.add('hidden');
   var splash = document.getElementById('splash');
@@ -569,7 +582,7 @@ MultiplayerLobby.prototype._attachGame = function(game) {
     };
     this._positionCursorLayer();
     this._pointerMove = function(event) {
-      if (!self.started || (self.mode !== 'cooperate' && self.mode !== 'versus') || Date.now() - self.lastPointerSent < 40) return;
+      if (!self.started || (self.mode !== 'cooperate' && (self.mode !== 'versus' || self.eliminated || self.spectatingPlayerId || self.roundEnded)) || Date.now() - self.lastPointerSent < 40) return;
       var rect = canvas.getBoundingClientRect();
       var gameCanvas = self.game && self.game.gameCanvas;
       if (!rect.width || !rect.height || !gameCanvas || !gameCanvas._tileSet) return;
@@ -614,6 +627,12 @@ MultiplayerLobby.prototype._attachGame = function(game) {
   this._renderStandings();
   if (this.mode === 'versus' && this.goal === 'population') this._startCountdown();
   this.progressTimer = window.setInterval(this._sendProgress.bind(this), 1000);
+  if (this.mode === 'versus') {
+    this.spectateStateTimer = window.setInterval(function() {
+      if (self.roundEnded || !Object.keys(self.spectators).length) return;
+      Object.keys(self.spectators).forEach(function(spectatorId) { self._sendSpectateSnapshot(spectatorId); });
+    }, 2500);
+  }
   if (this.mode === 'cooperate' && this.isHost) {
     this._sendSharedState();
     this.sharedStateTimer = window.setInterval(this._sendSharedState.bind(this), 1200);
@@ -765,7 +784,7 @@ MultiplayerLobby.prototype._applySharedState = function(message) {
 };
 
 MultiplayerLobby.prototype._sendProgress = function() {
-  if (!this.game || !this.channel) return;
+  if (!this.game || !this.channel || this.roundEnded || this.eliminated) return;
   var evaluation = this.game.simulation.evaluation;
   var funds = this.game.simulation.budget.totalFunds;
   var progress = {population: evaluation.cityPop || 0, score: evaluation.cityScore || 0, cityClass: evaluation.cityClass || 'VILLAGE', funds: funds, bankrupt: funds <= 0};
@@ -789,9 +808,19 @@ MultiplayerLobby.prototype._renderStandings = function() {
 
 MultiplayerLobby.prototype._checkGoal = function(message) {
   if (this.mode !== 'versus' || !message.progress || !this.isHost || this.roundEnded) return;
+  var activePlayer = this.players.find(function(player) { return player.id === message.id; });
+  if (!activePlayer) return;
   if (message.progress.bankrupt) {
-    var opponent = this.players.find(function(player) { return player.id !== message.id; });
-    if (opponent) this._announceWinner(opponent.name, 'bankruptcy', message.name);
+    var eliminatedName = message.name || activePlayer.name;
+    this.players = this.players.filter(function(player) { return player.id !== message.id; });
+    this._send({type: 'player-eliminated', id: message.id, name: eliminatedName});
+    this._renderPlayers();
+    this._renderStandings();
+    this._refreshSpectateOptions();
+    if (message.id === this.playerId) this._markEliminated(eliminatedName);
+    else this._notify(eliminatedName + ' was eliminated.');
+    this._broadcastRoster();
+    if (this.players.length === 1) this._announceWinner(this.players[0].name, 'last-player', eliminatedName);
     return;
   }
   var won = this.goal === 'town' ? message.progress.population >= GOAL_POPULATION.town : this.goal === 'city' ? message.progress.population >= GOAL_POPULATION.city : false;
@@ -808,7 +837,7 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   if (this.roundEnded) return;
   this.roundEnded = true;
   if (this.game) {
-    this.ownSpectateSnapshot = this._createSpectateSnapshot();
+    if (!this.ownSpectateSnapshot) this.ownSpectateSnapshot = this._createSpectateSnapshot();
     this.game.multiplayerReadOnly = true;
     this.game.isPaused = true;
     if (this.game.inputStatus) this.game.inputStatus.clearTool();
@@ -818,6 +847,10 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   if (this.countdown) window.clearInterval(this.countdown);
   if (this.progressTimer) window.clearInterval(this.progressTimer);
   if (this.sharedStateTimer) window.clearInterval(this.sharedStateTimer);
+  if (this.spectateStateTimer) {
+    Object.keys(this.spectators).forEach(function(spectatorId) { this._sendSpectateSnapshot(spectatorId); }, this);
+    window.clearInterval(this.spectateStateTimer);
+  }
   var sidebar = document.getElementById('disasterSidebar');
   if (sidebar) sidebar.classList.add('hidden');
   var result = document.getElementById('multiplayerResult');
@@ -826,6 +859,7 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
     if (reason === 'bankruptcy') text = loser + ' went bankrupt. ' + loser + ' lost — ' + name + ' wins!';
     else if (reason === 'forfeit') text = loser + ' left the Elimination game. ' + name + ' wins automatically!';
     else if (reason === 'goal') text = name + ' wins the Elimination game!';
+    else if (reason === 'last-player') text = name + ' is the last player remaining and wins!';
     result.textContent = text;
     result.classList.remove('hidden');
   }
@@ -902,14 +936,30 @@ MultiplayerLobby.prototype._refreshSpectateOptions = function() {
 };
 
 MultiplayerLobby.prototype._showSpectateControls = function() {
-  if (this.mode !== 'versus') return;
+  if (this.mode !== 'versus' || (!this.roundEnded && !this.eliminated)) return;
   var controls = document.getElementById('spectateControls');
   if (controls) controls.classList.remove('hidden');
   this._refreshSpectateOptions();
 };
 
+MultiplayerLobby.prototype._markEliminated = function(playerName) {
+  if (this.eliminated) return;
+  this.eliminated = true;
+  if (this.game) {
+    this.ownSpectateSnapshot = this._createSpectateSnapshot();
+    this.game.multiplayerReadOnly = true;
+    this.game.isPaused = true;
+    if (this.game.inputStatus) this.game.inputStatus.clearTool();
+    var pauseButton = document.getElementById('pauseRequest');
+    if (pauseButton) pauseButton.disabled = true;
+  }
+  if (this.progressTimer) window.clearInterval(this.progressTimer);
+  this._showSpectateControls();
+  this._notify((playerName || this.name) + ' has been eliminated. You can spectate the remaining players.');
+};
+
 MultiplayerLobby.prototype._startSpectating = function() {
-  if (!this.roundEnded || !this.game) return;
+  if ((!this.roundEnded && !this.eliminated) || !this.game) return;
   var select = document.getElementById('spectatePlayerSelect');
   var target = select && select.value;
   if (!target || !this.players.some(function(player) { return player.id === target; })) {
@@ -1050,6 +1100,7 @@ MultiplayerLobby.prototype.leave = function(announce) {
   this._joinTimeout = null;
   if (announce && this.channel) this._send({type: 'player-left', id: this.playerId});
   if (this.spectatingPlayerId) this._send({type: 'spectate-stop', targetPlayer: this.spectatingPlayerId, requester: this.playerId});
+  if (this.spectateStateTimer) window.clearInterval(this.spectateStateTimer);
   if (this.channel) this.channel.close();
   this.channel = null;
   if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
