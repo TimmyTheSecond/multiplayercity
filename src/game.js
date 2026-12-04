@@ -321,6 +321,10 @@ Game.prototype._isVersusGame = function() {
   return !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'versus');
 };
 
+Game.prototype._isMultiplayerReadOnly = function() {
+  return !!(this.multiplayerReadOnly || (this.multiplayerLobby && this.multiplayerLobby.roundEnded && this.multiplayerLobby.mode === 'versus'));
+};
+
 Game.prototype._isCooperativeGame = function() {
   return !!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate');
 };
@@ -335,6 +339,10 @@ Game.prototype._notifyPermissionDenied = function(message) {
 
 Game.prototype.handleDisasterWindowClosure = function(request) {
   this.dialogOpen = false;
+  if (this._isMultiplayerReadOnly()) {
+    this._notifyPermissionDenied('This Elimination game has ended. You can spectate, but cannot change any city.');
+    return;
+  }
   if ((this._isMultiplayerGuest() && !this._isCooperativeGame()) || this._isVersusGame()) {
     this._notifyPermissionDenied(this._isVersusGame() ? 'In Versus, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
@@ -377,6 +385,10 @@ Game.prototype.handleDisasterWindowClosure = function(request) {
 
 Game.prototype.handleSettingsWindowClosure = function(actions) {
   this.dialogOpen = false;
+  if (this._isMultiplayerReadOnly()) {
+    this._notifyPermissionDenied('This Elimination game has ended. You can spectate, but cannot change any city.');
+    return;
+  }
   if (this._isMultiplayerGuest() && !this._isCooperativeGame()) {
     this._notifyPermissionDenied('Only the host can change game settings.');
     return;
@@ -429,6 +441,7 @@ Game.prototype.handleSettingsWindowClosure = function(actions) {
 
 Game.prototype.handleDebugWindowClosure = function(actions) {
   this.dialogOpen = false;
+  if (this._isMultiplayerReadOnly()) return;
 
   for (var i = 0, l = actions.length; i < l; i++) {
     var a = actions[i];
@@ -465,6 +478,10 @@ Game.prototype.handleScreenshotWindowClosure = function(action) {
 
 Game.prototype.handleBudgetWindowClosure = function(data) {
   this.dialogOpen = false;
+  if (this._isMultiplayerReadOnly()) {
+    this._notifyPermissionDenied('This Elimination game has ended. You can spectate, but cannot change any city.');
+    return;
+  }
   if (this._isMultiplayerGuest() && !this._isCooperativeGame() && !this.simNeededBudget) {
     this._notifyPermissionDenied('Only the host can edit the budget.');
     return;
@@ -534,6 +551,7 @@ Game.prototype.handleMandatoryBudget = function() {
 
 
 Game.prototype.handleTool = function(data) {
+  if (this._isMultiplayerReadOnly()) return;
   var x = data.x;
   var y = data.y;
 
@@ -577,6 +595,10 @@ Game.prototype.handleSave = function() {
 
 
 Game.prototype.handlePause = function() {
+  if (this._isMultiplayerReadOnly()) {
+    this._notifyPermissionDenied('This Elimination game has ended.');
+    return;
+  }
   if (this._isMultiplayerGuest()) {
     $('#pauseRequest').text('Pause');
     this._notifyPermissionDenied('Only the host can pause the game.');
@@ -595,6 +617,10 @@ Game.prototype.handlePause = function() {
 
 
 Game.prototype.handleInput = function() {
+  if (this._isMultiplayerReadOnly()) {
+    this.inputStatus.left = this.inputStatus.right = this.inputStatus.up = this.inputStatus.down = false;
+    return;
+  }
   if (!this.dialogOpen) {
     // Handle keyboard movement
 
@@ -765,7 +791,7 @@ var tick = function() {
 
   if (!this.simulation.isPaused() && !$('#tooSmall').is(':visible')) {
     // Run the sim
-    if (!(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && !this.multiplayerLobby.isHost)) {
+    if (!this._isMultiplayerReadOnly() && !(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && !this.multiplayerLobby.isHost)) {
       this.simulation.simTick();
       window.micropolisHasUnsavedChanges = true;
     }
