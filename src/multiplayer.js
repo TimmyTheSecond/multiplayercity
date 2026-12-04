@@ -135,6 +135,7 @@ MultiplayerLobby.prototype._installUI = function() {
   document.getElementById('copyInviteCode').addEventListener('click', this._copyInviteCode.bind(this));
   document.getElementById('spectatePlayerButton').addEventListener('click', this._startSpectating.bind(this));
   document.getElementById('returnToOwnCityButton').addEventListener('click', this._returnToOwnCity.bind(this));
+  document.getElementById('returnToHomeButton').addEventListener('click', function() { window.location.reload(); });
   document.querySelectorAll('.disasterAction').forEach(function(button) {
     button.addEventListener('click', this._sendDisaster.bind(this, button.getAttribute('data-disaster')));
   }, this);
@@ -841,7 +842,8 @@ MultiplayerLobby.prototype._renderStandings = function() {
   target.innerHTML = this.players.map(function(player) {
     var population = Number(player.population || 0);
     var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : Math.max(0, Math.min(100, population / 10000 * 100));
-    var stat = 'Population ' + population.toLocaleString();
+    var status = player.lastStanding ? ' — Last standing' : (player.finished ? ' — Finished' : (player.eliminated ? ' — Bankrupt' : ''));
+    var stat = 'Population ' + population.toLocaleString() + status;
     return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
   }, this).join('');
 };
@@ -951,6 +953,37 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   else this._notify((loser ? loser + ' lost. ' : '') + name + ' wins!');
 };
 
+MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
+  var panel = document.getElementById('competitiveLeaderboard');
+  var rows = document.getElementById('competitiveLeaderboardRows');
+  var winner = document.getElementById('competitiveLeaderboardWinner');
+  if (!panel || !rows) return;
+  var ordered = this.players.slice().sort(function(a, b) {
+    if (!!a.lastStanding !== !!b.lastStanding) return a.lastStanding ? -1 : 1;
+    if (a.finished && b.finished) return Number(a.finishTime || 0) - Number(b.finishTime || 0);
+    if (a.finished !== b.finished) return a.finished ? -1 : 1;
+    if (a.eliminated !== b.eliminated) return a.eliminated ? 1 : -1;
+    return Number(b.population || 0) - Number(a.population || 0);
+  });
+  var formatTime = function(seconds) {
+    if (!Number.isFinite(Number(seconds))) return '—';
+    var total = Math.max(0, Math.floor(Number(seconds)));
+    var minutes = Math.floor(total / 60);
+    var remainder = total % 60;
+    return minutes + ':' + String(remainder).padStart(2, '0');
+  };
+  rows.innerHTML = ordered.map(function(player, index) {
+    var result = player.lastStanding ? 'Last standing' : (player.status || (player.finished ? 'Finished' : (player.eliminated ? 'Bankrupt' : 'Did not finish')));
+    var time = player.lastStanding ? 'Last standing' : (player.finished ? (this.goal === 'population' ? '—' : formatTime(player.finishTime)) : '—');
+    var population = Number(player.population || player.finishPopulation || 0).toLocaleString();
+    var score = Number(player.score || player.finishScore || 0).toLocaleString();
+    var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
+    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(result) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + score + '</td><td>' + funds + '</td></tr>';
+  }, this).join('');
+  if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' is the last player standing!' : 'The Competitive game has ended.';
+  panel.classList.remove('hidden');
+};
+
 MultiplayerLobby.prototype._createSpectateSnapshot = function() {
   if (!this.game || !this.game.simulation) return null;
   var state = {name: this.game.name, everClicked: this.game.everClicked};
@@ -1010,7 +1043,7 @@ MultiplayerLobby.prototype._refreshSpectateOptions = function() {
   if (!select) return;
   var previous = select.value;
   select.innerHTML = '';
-  this.players.filter(function(player) { return player.id !== this.playerId; }, this).forEach(function(player) {
+  this.players.filter(function(player) { return player.id !== this.playerId && !player.finished && !player.eliminated; }, this).forEach(function(player) {
     var option = document.createElement('option');
     option.value = player.id;
     option.textContent = player.name;
@@ -1080,7 +1113,7 @@ MultiplayerLobby.prototype._startSpectating = function() {
   if ((!this.roundEnded && !this.eliminated && !this.finished) || !this.game) return;
   var select = document.getElementById('spectatePlayerSelect');
   var target = select && select.value;
-  if (!target || !this.players.some(function(player) { return player.id === target; })) {
+  if (!target || !this.players.some(function(player) { return player.id === target && !player.finished && !player.eliminated; })) {
     this._notify('Choose a player who is still in the game.');
     return;
   }
