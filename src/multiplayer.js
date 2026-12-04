@@ -907,6 +907,7 @@ MultiplayerLobby.prototype._createSpectateSnapshot = function() {
   state.cityScoreDelta = this.game.simulation.evaluation.cityScoreDelta;
   state.defaultSpeed = this.game.defaultSpeed;
   state.disastersEnabled = this.game.simulation.disasterManager.disastersEnabled;
+  state.cameraOrigin = this.game.gameCanvas ? this.game.gameCanvas.getTileOrigin() : null;
   return state;
 };
 
@@ -915,7 +916,7 @@ MultiplayerLobby.prototype._sendSpectateSnapshot = function(target) {
   if (state) this._send({type: 'spectate-state', target: target, playerId: this.playerId, state: state});
 };
 
-MultiplayerLobby.prototype._applySpectateSnapshot = function(state) {
+MultiplayerLobby.prototype._applySpectateSnapshot = function(state, restoreCamera) {
   if (!this.game || !state || state._cityTime === undefined) return;
   try {
     this.game.simulation.load(state);
@@ -929,6 +930,9 @@ MultiplayerLobby.prototype._applySpectateSnapshot = function(state) {
     }
     this.game.name = state.name || this.game.name;
     if (this.game.gameCanvas) {
+      if (restoreCamera && state.cameraOrigin && Number.isFinite(state.cameraOrigin.x) && Number.isFinite(state.cameraOrigin.y)) {
+        try { this.game.gameCanvas.moveTo(state.cameraOrigin.x, state.cameraOrigin.y); } catch (error) {}
+      }
       this.game.gameCanvas._lastPaintedTiles = null;
       this.game.gameCanvas._pendingDimensionChange = true;
     }
@@ -1025,7 +1029,7 @@ MultiplayerLobby.prototype._startSpectating = function() {
 MultiplayerLobby.prototype._returnToOwnCity = function() {
   if (this.spectatingPlayerId) this._send({type: 'spectate-stop', targetPlayer: this.spectatingPlayerId, requester: this.playerId});
   this.spectatingPlayerId = null;
-  if (this.ownSpectateSnapshot) this._applySpectateSnapshot(this.ownSpectateSnapshot);
+  if (this.ownSpectateSnapshot) this._applySpectateSnapshot(this.ownSpectateSnapshot, true);
   var returnButton = document.getElementById('returnToOwnCityButton');
   if (returnButton) returnButton.classList.add('hidden');
   Object.keys(this.cursorNodes).forEach(function(id) {
