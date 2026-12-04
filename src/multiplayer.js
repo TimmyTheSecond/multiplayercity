@@ -347,7 +347,13 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     return;
   }
 
-  if (message.type === 'cursor' && (this.mode === 'cooperate' || (this.mode === 'versus' && this.roundEnded && message.id === this.spectatingPlayerId))) { this._renderCursor(message); return; }
+  if (message.type === 'cursor' && (this.mode === 'cooperate' || (this.mode === 'versus' && this.roundEnded && message.id === this.spectatingPlayerId))) {
+    if (this.mode === 'versus' && this.spectatingPlayerId === message.id && this.game && Number.isFinite(message.originX) && Number.isFinite(message.originY)) {
+      try { this.game.gameCanvas.moveTo(message.originX, message.originY); } catch (error) {}
+    }
+    this._renderCursor(message);
+    return;
+  }
   if (message.type === 'spectate-request' && message.targetPlayer === this.playerId && this.mode === 'versus' && this.roundEnded) {
     this.spectators[message.requester] = true;
     this._sendSpectateSnapshot(message.requester);
@@ -461,7 +467,7 @@ MultiplayerLobby.prototype._applyPermissions = function() {
   if (disaster) {
     var blocked = active && this.mode === 'versus';
     disaster.disabled = blocked;
-    disaster.title = blocked ? 'In Versus, disasters must target an opponent.' : '';
+    disaster.title = blocked ? 'In Elimination, disasters must target an opponent.' : '';
   }
 };
 
@@ -514,7 +520,7 @@ MultiplayerLobby.prototype.inviteCurrentGame = function() {
   this.roundEnded = false;
   this.room = makeCode();
   this.startMap = this.game.gameMap;
-  this.players = [{id: this.playerId, name: this.name, color: COLORS[0], population: 0, score: 0, cityClass: 'VILLAGE'}];
+  this.players = [{id: this.playerId, name: this.name, color: colorForPlayer(0), population: 0, score: 0, cityClass: 'VILLAGE'}];
   this._openChannel();
   this._attachGame(this.game);
   this._applyPermissions();
@@ -580,7 +586,9 @@ MultiplayerLobby.prototype._attachGame = function(game) {
         name: self.name,
         color: self._myColor(),
         mapX: origin.x + canvasX / tileWidth,
-        mapY: origin.y + canvasY / tileWidth
+        mapY: origin.y + canvasY / tileWidth,
+        originX: origin.x,
+        originY: origin.y
       });
     };
     canvas.addEventListener('pointermove', this._pointerMove);
@@ -628,7 +636,7 @@ MultiplayerLobby.prototype.changePlayerName = function(name) {
 
 MultiplayerLobby.prototype._myColor = function() {
   var player = this.players.find(function(entry) { return entry.id === this.playerId; }, this);
-  return player ? player.color : COLORS[0];
+  return player ? player.color : colorForPlayer(0);
 };
 
 MultiplayerLobby.prototype._renderCursor = function(message) {
@@ -802,6 +810,10 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   if (this.game) {
     this.ownSpectateSnapshot = this._createSpectateSnapshot();
     this.game.multiplayerReadOnly = true;
+    this.game.isPaused = true;
+    if (this.game.inputStatus) this.game.inputStatus.clearTool();
+    var pauseButton = document.getElementById('pauseRequest');
+    if (pauseButton) pauseButton.disabled = true;
   }
   if (this.countdown) window.clearInterval(this.countdown);
   if (this.progressTimer) window.clearInterval(this.progressTimer);
