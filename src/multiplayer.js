@@ -234,7 +234,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
 
   if (message.type === 'join' && this.isHost) {
     if (this.started && this.mode === 'versus')
-      return this._send({type: 'join-rejected', target: message.id, reason: 'This Elimination game has already started.'});
+      return this._send({type: 'join-rejected', target: message.id, reason: 'This Competitive game has already started.'});
     var taken = this.players.some(function(player) { return player.name.toLocaleLowerCase() === String(message.name).trim().toLocaleLowerCase(); });
     if (taken) return this._send({type: 'join-rejected', target: message.id, reason: 'That player name is already in use.'});
     if (this.players.length >= MAX_PLAYERS) return this._send({type: 'join-rejected', target: message.id, reason: 'This lobby is full (maximum 20 players).'});
@@ -462,7 +462,7 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName) {
   this._placeInviteButton();
   var inviteButton = document.getElementById('invitePlayersButton');
   if (inviteButton) inviteButton.classList.toggle('hidden', this.mode !== 'cooperate' || !this.isHost);
-  this._status(this.mode === 'cooperate' ? 'Co-op city: shared map, player cursors, and building actions are synchronized between lobby members.' : 'Elimination game: progress updates are shared with the lobby.');
+  this._status(this.mode === 'cooperate' ? 'Co-op city: shared map, player cursors, and building actions are synchronized between lobby members.' : 'Competitive game: progress updates are shared with the lobby.');
 };
 
 MultiplayerLobby.prototype.setMap = function(map) { this.startMap = map; };
@@ -493,7 +493,7 @@ MultiplayerLobby.prototype._applyPermissions = function() {
   if (disaster) {
     var blocked = active && this.mode === 'versus';
     disaster.disabled = blocked;
-    disaster.title = blocked ? 'In Elimination, disasters must target an opponent.' : '';
+    disaster.title = blocked ? 'In Competitive, disasters must target an opponent.' : '';
   }
 };
 
@@ -885,8 +885,8 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   if (result) {
     var text = name + ' wins!';
     if (reason === 'bankruptcy') text = loser + ' went bankrupt. ' + loser + ' lost — ' + name + ' wins!';
-    else if (reason === 'forfeit') text = loser + ' left the Elimination game. ' + name + ' wins automatically!';
-    else if (reason === 'goal') text = name + ' wins the Elimination game!';
+    else if (reason === 'forfeit') text = loser + ' left the Competitive game. ' + name + ' wins automatically!';
+    else if (reason === 'goal') text = name + ' wins the Competitive game!';
     else if (reason === 'last-player') text = name + ' is the last player remaining and wins!';
     result.textContent = text;
     result.classList.remove('hidden');
