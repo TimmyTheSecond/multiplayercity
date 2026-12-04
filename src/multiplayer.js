@@ -1050,6 +1050,8 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
   if (!panel || !rows) return;
   var populationMode = this.goal === 'population';
   var timedRace = this.timeLimitEnabled && this.goal !== 'population';
+  var resultHeader = document.querySelector('#competitiveLeaderboardTable thead th:last-child');
+  if (resultHeader) resultHeader.style.display = timedRace ? '' : 'none';
   var ordered = this.players.slice().sort(function(a, b) {
     if (timedRace) {
       if (!!a.finished !== !!b.finished) return a.finished ? -1 : 1;
@@ -1080,8 +1082,9 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var cityClass = safeText(player.cityClass || '—');
     var score = Number(player.score || player.finishScore || 0).toLocaleString();
     var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
-    var result = timedRace && player.didNotFinish ? 'Did not finish' : (timedRace && player.finished ? 'Finished' : '');
-    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td><td>' + safeText(result) + '</td></tr>';
+    var result = player.didNotFinish ? 'Did not finish' : (player.finished ? 'Finished' : '');
+    var resultCell = timedRace ? '<td>' + safeText(result) + '</td>' : '';
+    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td>' + resultCell + '</tr>';
   }).join('');
   if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
   panel.classList.remove('hidden');
