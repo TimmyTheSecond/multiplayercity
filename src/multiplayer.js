@@ -322,6 +322,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   if (message.type === 'player-left') {
     var leavingPlayer = this.players.find(function(player) { return player.id === message.id; });
     this.players = this.players.filter(function(player) { return player.id !== message.id; });
+    delete this.spectators[message.id];
     this._renderPlayers();
     this._renderStandings();
     this._refreshSpectateOptions();
@@ -965,6 +966,8 @@ MultiplayerLobby.prototype._markEliminated = function(playerName) {
     if (pauseButton) pauseButton.disabled = true;
   }
   if (this.progressTimer) window.clearInterval(this.progressTimer);
+  var disasterSidebar = document.getElementById('disasterSidebar');
+  if (disasterSidebar) disasterSidebar.classList.add('hidden');
   if (this.spectateStateTimer) {
     Object.keys(this.spectators).forEach(function(spectatorId) { this._sendSpectateSnapshot(spectatorId); }, this);
     window.clearInterval(this.spectateStateTimer);
@@ -1051,7 +1054,7 @@ MultiplayerLobby.prototype._fillDisasterTargets = function() {
 };
 
 MultiplayerLobby.prototype._sendDisaster = function(disaster) {
-  if (!this.game || this.mode !== 'versus' || this.roundEnded) return;
+  if (!this.game || this.mode !== 'versus' || this.roundEnded || this.eliminated) return;
   var target = document.getElementById('disasterTarget').value;
   var opponent = this.players.find(function(player) { return player.id === target && player.id !== this.playerId; }, this);
   if (!target || !opponent) return this._notify('Choose an opponent. You cannot target your own city.');
