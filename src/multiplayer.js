@@ -328,7 +328,9 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._refreshSpectateOptions();
     this._fillDisasterTargets();
     if (this.spectatingPlayerId === message.id) this._returnToOwnCity();
+    var wasHost = this.isHost;
     if (this.mode === 'versus' && !this.isHost && this.players.length && this.players[0].id === this.playerId) this.isHost = true;
+    if (!wasHost && this.isHost && !this.eliminated) this._applyPermissions();
     if (this.isHost) this._broadcastRoster();
     if (this.started && this.mode === 'versus' && !this.roundEnded) {
       if (this.players.length === 1) {
