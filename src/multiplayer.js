@@ -976,9 +976,10 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var result = player.lastStanding ? 'Last standing' : (player.status || (player.finished ? 'Finished' : (player.eliminated ? 'Bankrupt' : 'Did not finish')));
     var time = player.lastStanding ? 'Last standing' : (player.finished ? (this.goal === 'population' ? '—' : formatTime(player.finishTime)) : '—');
     var population = Number(player.population || player.finishPopulation || 0).toLocaleString();
+    var cityClass = safeText(player.cityClass || '—');
     var score = Number(player.score || player.finishScore || 0).toLocaleString();
     var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
-    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(result) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + score + '</td><td>' + funds + '</td></tr>';
+    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(result) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td></tr>';
   }, this).join('');
   if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' is the last player standing!' : 'The Competitive game has ended.';
   panel.classList.remove('hidden');
@@ -1178,7 +1179,7 @@ MultiplayerLobby.prototype._fillDisasterTargets = function() {
   var select = document.getElementById('disasterTarget');
   if (!select) return;
   select.innerHTML = '';
-  this.players.filter(function(player) { return player.id !== this.playerId; }, this).forEach(function(player) {
+  this.players.filter(function(player) { return player.id !== this.playerId && !player.finished && !player.eliminated; }, this).forEach(function(player) {
     var option = document.createElement('option');
     option.value = player.id;
     option.textContent = player.name;
@@ -1189,7 +1190,7 @@ MultiplayerLobby.prototype._fillDisasterTargets = function() {
 MultiplayerLobby.prototype._sendDisaster = function(disaster) {
   if (!this.game || this.mode !== 'versus' || this.roundEnded || this.eliminated) return;
   var target = document.getElementById('disasterTarget').value;
-  var opponent = this.players.find(function(player) { return player.id === target && player.id !== this.playerId; }, this);
+  var opponent = this.players.find(function(player) { return player.id === target && player.id !== this.playerId && !player.finished && !player.eliminated; }, this);
   if (!target || !opponent) return this._notify('Choose an opponent. You cannot target your own city.');
   var budget = this.game.simulation.budget;
   if (budget.totalFunds < 10000) {
