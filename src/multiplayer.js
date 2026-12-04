@@ -148,12 +148,16 @@ MultiplayerLobby.prototype._updateOptions = function() {
   var versus = !joining && document.querySelector('input[name="multiplayerMode"]:checked').value === 'versus';
   var population = versus && document.querySelector('input[name="versusGoal"]:checked').value === 'population';
   var populationRule = population ? document.querySelector('input[name="populationRule"]:checked').value : 'timed';
+  var goal = versus ? document.querySelector('input[name="versusGoal"]:checked').value : '';
+  var timedRace = versus && (goal === 'town' || goal === 'city' || (goal === 'population' && populationRule === 'target'));
   document.getElementById('lobbyCodeRow').classList.toggle('hidden', !joining);
   document.getElementById('multiplayerModeOptions').classList.toggle('hidden', joining);
   document.getElementById('versusOptions').classList.toggle('hidden', !versus);
   document.getElementById('populationRuleOptions').classList.toggle('hidden', !population);
   document.getElementById('timeLimitRow').classList.toggle('hidden', !population || populationRule !== 'timed');
   document.getElementById('populationTargetRow').classList.toggle('hidden', !population || populationRule !== 'target');
+  document.getElementById('goalTimeLimitOptions').classList.toggle('hidden', !timedRace);
+  document.getElementById('goalTimeLimitInputRow').classList.toggle('hidden', !timedRace || !document.getElementById('goalTimeLimitEnabled').checked);
   document.getElementById('startMultiplayer').textContent = joining ? 'Join lobby' : 'Create lobby';
 };
 
@@ -168,6 +172,7 @@ MultiplayerLobby.prototype._submit = function(event) {
     this.mode = document.querySelector('input[name="multiplayerMode"]:checked').value;
     this.goal = document.querySelector('input[name="versusGoal"]:checked').value;
     this.timeLimit = 10 * 60;
+    this.timeLimitEnabled = false;
     this.populationTarget = 10000;
     if (this.mode === 'versus' && this.goal === 'population') {
       var populationRule = document.querySelector('input[name="populationRule"]:checked').value;
@@ -182,6 +187,7 @@ MultiplayerLobby.prototype._submit = function(event) {
           return;
         }
         this.populationTarget = populationTarget;
+        this.timeLimitEnabled = document.getElementById('goalTimeLimitEnabled').checked;
       } else {
         var timeLimitInput = document.getElementById('timeLimit');
         var timeLimitMinutes = Number(timeLimitInput.value);
@@ -192,7 +198,21 @@ MultiplayerLobby.prototype._submit = function(event) {
           return;
         }
         this.timeLimit = timeLimitMinutes * 60;
+        this.timeLimitEnabled = true;
       }
+    } else if (this.mode === 'versus' && (this.goal === 'town' || this.goal === 'city')) {
+      this.timeLimitEnabled = document.getElementById('goalTimeLimitEnabled').checked;
+    }
+    if (this.timeLimitEnabled && this.goal !== 'population') {
+      var goalTimeLimitInput = document.getElementById('goalTimeLimit');
+      var goalTimeLimitMinutes = Number(goalTimeLimitInput.value);
+      if (goalTimeLimitInput.value.trim() === '' || !Number.isInteger(goalTimeLimitMinutes) || goalTimeLimitMinutes < 1 || goalTimeLimitMinutes > 30) {
+        goalTimeLimitInput.setCustomValidity('Enter a whole number from 1 to 30.');
+        goalTimeLimitInput.reportValidity();
+        goalTimeLimitInput.addEventListener('input', function() { goalTimeLimitInput.setCustomValidity(''); }, {once: true});
+        return;
+      }
+      this.timeLimit = goalTimeLimitMinutes * 60;
     }
     this._createRoom();
   } else {
@@ -367,6 +387,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this.mode = message.mode;
     this.goal = message.goal;
     this.timeLimit = message.timeLimit;
+    this.timeLimitEnabled = !!message.timeLimitEnabled;
     this.populationTarget = Number(message.populationTarget) || 10000;
     this._launch(message.map, message.cityName, message.startedAt);
     return;
@@ -464,7 +485,7 @@ MultiplayerLobby.prototype.start = function() {
   var saveData = {};
   this.startMap.save(saveData);
   this.matchStartedAt = Date.now();
-  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, populationTarget: this.populationTarget, startedAt: this.matchStartedAt, cityName: 'Shared City', map: saveData});
+  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, timeLimitEnabled: this.timeLimitEnabled, populationTarget: this.populationTarget, startedAt: this.matchStartedAt, cityName: 'Shared City', map: saveData});
   this._launch(saveData, 'Shared City', this.matchStartedAt);
 };
 
@@ -686,7 +707,7 @@ MultiplayerLobby.prototype._attachGame = function(game) {
   this._fillDisasterTargets();
   this._applyPermissions();
   this._renderStandings();
-  if (this.mode === 'versus' && this.goal === 'population') this._startCountdown();
+  if (this.mode === 'versus' && (this.goal === 'population' || this.timeLimitEnabled)) this._startCountdown();
   this.progressTimer = window.setInterval(this._sendProgress.bind(this), 1000);
   if (this.mode === 'versus') {
     this.spectateStateTimer = window.setInterval(function() {
@@ -913,6 +934,11 @@ MultiplayerLobby.prototype._checkGoal = function(message) {
 MultiplayerLobby.prototype._checkLastStanding = function() {
   if (!this.isHost || this.roundEnded) return;
   var active = this.players.filter(function(player) { return !player.finished && !player.eliminated; });
+  if (this.timeLimitEnabled && active.length > 0) return;
+  if (this.timeLimitEnabled && active.length === 0) {
+    this._announceWinner('', 'time-limit', '');
+    return;
+  }
   if (active.length <= 1) {
     if (active.length === 1) {
       active[0].lastStanding = true;
@@ -943,8 +969,16 @@ MultiplayerLobby.prototype._announceWinner = function(name, reason, loser) {
       if (player.winner) player.status = 'Winner';
     });
     name = populationWinners.length > 2 ? 'Multiple people came first' : populationWinners.map(function(player) { return player.name; }).join(' and ') || 'No winner';
-  } else if (reason === 'last-player' || reason === 'forfeit') {
-    if (active.length === 1) {
+  } else if (reason === 'last-player' || reason === 'forfeit' || reason === 'time-limit') {
+    if (reason === 'time-limit') {
+      this.players.forEach(function(player) {
+        if (!player.finished) {
+          player.didNotFinish = true;
+          player.status = 'Did not finish';
+        }
+      });
+    }
+    if (reason !== 'time-limit' && active.length === 1) {
       active[0].lastStanding = true;
       active[0].status = 'Last place';
     }
@@ -1015,7 +1049,13 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
   var winner = document.getElementById('competitiveLeaderboardWinner');
   if (!panel || !rows) return;
   var populationMode = this.goal === 'population';
+  var timedRace = this.timeLimitEnabled && this.goal !== 'population';
   var ordered = this.players.slice().sort(function(a, b) {
+    if (timedRace) {
+      if (!!a.finished !== !!b.finished) return a.finished ? -1 : 1;
+      if (a.finished && b.finished) return Number(a.finishTime || 0) - Number(b.finishTime || 0);
+      return Number(b.population || 0) - Number(a.population || 0);
+    }
     if (populationMode) {
       return Number(b.population || b.finishPopulation || 0) - Number(a.population || a.finishPopulation || 0);
     }
@@ -1039,8 +1079,309 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var population = Number(player.population || player.finishPopulation || 0).toLocaleString();
     var cityClass = safeText(player.cityClass || '—');
     var score = Number(player.score || player.finishScore || 0).toLocaleString();
-    var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
-    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td></tr>';
+    var funds = '  }).join('');
+  if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
+  panel.classList.remove('hidden');
+};
+
+MultiplayerLobby.prototype._createSpectateSnapshot = function() {
+  if (!this.game || !this.game.simulation) return null;
+  var state = {name: this.game.name, everClicked: this.game.everClicked};
+  this.game.simulation.save(state);
+  state.cityPop = this.game.simulation.evaluation.cityPop;
+  state.cityClass = this.game.simulation.evaluation.cityClass;
+  state.cityScore = this.game.simulation.evaluation.cityScore;
+  state.cityScoreDelta = this.game.simulation.evaluation.cityScoreDelta;
+  state.defaultSpeed = this.game.defaultSpeed;
+  state.disastersEnabled = this.game.simulation.disasterManager.disastersEnabled;
+  state.cameraOrigin = this.game.gameCanvas ? this.game.gameCanvas.getTileOrigin() : null;
+  return state;
+};
+
+MultiplayerLobby.prototype._sendSpectateSnapshot = function(target) {
+  var state = this.spectatingPlayerId && this.ownSpectateSnapshot ? this.ownSpectateSnapshot : this._createSpectateSnapshot();
+  if (state) this._send({type: 'spectate-state', target: target, playerId: this.playerId, state: state});
+};
+
+MultiplayerLobby.prototype._applySpectateSnapshot = function(state, restoreCamera) {
+  if (!this.game || !state || state._cityTime === undefined) return;
+  try {
+    this.game.simulation.load(state);
+    var evaluation = this.game.simulation.evaluation;
+    if (Number.isFinite(Number(state.cityPop))) evaluation.cityPop = Number(state.cityPop);
+    if (Number.isFinite(Number(state.cityScore))) evaluation.cityScore = Number(state.cityScore);
+    if (Number.isFinite(Number(state.cityScoreDelta))) evaluation.cityScoreDelta = Number(state.cityScoreDelta);
+    if (state.cityClass) {
+      evaluation.cityClass = state.cityClass;
+      evaluation.cityClassLast = state.cityClass;
+    }
+    this.game.name = state.name || this.game.name;
+    if (this.game.gameCanvas) {
+      if (restoreCamera && state.cameraOrigin && Number.isFinite(state.cameraOrigin.x) && Number.isFinite(state.cameraOrigin.y)) {
+        try { this.game.gameCanvas.moveTo(state.cameraOrigin.x, state.cameraOrigin.y); } catch (error) {}
+      }
+      this.game.gameCanvas._lastPaintedTiles = null;
+      this.game.gameCanvas._pendingDimensionChange = true;
+    }
+    var budget = this.game.simulation.budget;
+    var date = this.game.simulation.getDate();
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var setText = function(id, value) { var element = document.getElementById(id); if (element) element.textContent = value; };
+    setText('population', Number(evaluation.cityPop || 0).toLocaleString());
+    setText('score', Number(evaluation.cityScore || 0).toLocaleString());
+    setText('funds', Number(budget.totalFunds || 0).toLocaleString());
+    setText('cclass', evaluation.cityClass || 'VILLAGE');
+    setText('date', (months[date.month] || '') + ' ' + date.year);
+    setText('name', this.game.name);
+  } catch (error) {
+    console.warn('Could not apply spectated city:', error);
+  }
+};
+
+MultiplayerLobby.prototype._refreshSpectateOptions = function() {
+  var select = document.getElementById('spectatePlayerSelect');
+  if (!select) return;
+  var previous = select.value;
+  select.innerHTML = '';
+  this.players.filter(function(player) { return player.id !== this.playerId && !player.finished && !player.eliminated; }, this).forEach(function(player) {
+    var option = document.createElement('option');
+    option.value = player.id;
+    option.textContent = player.name;
+    select.appendChild(option);
+  }, this);
+  if (this.players.some(function(player) { return player.id === previous; })) select.value = previous;
+  var button = document.getElementById('spectatePlayerButton');
+  if (button) button.disabled = select.options.length === 0;
+};
+
+MultiplayerLobby.prototype._showSpectateControls = function() {
+  if (this.mode !== 'versus' || (!this.roundEnded && !this.eliminated && !this.finished)) return;
+  var controls = document.getElementById('spectateControls');
+  if (controls) controls.classList.remove('hidden');
+  this._refreshSpectateOptions();
+};
+
+MultiplayerLobby.prototype._markFinished = function() {
+  if (this.finished || this.roundEnded) return;
+  this.finished = true;
+  if (this.game) {
+    this.ownSpectateSnapshot = this._createSpectateSnapshot();
+    this.game.multiplayerReadOnly = true;
+    this.game.isPaused = true;
+    this._setCityControlsLocked(true);
+    if (this.game.dialogOpen && this.game._openWindow && this.game[this.game._openWindow]) {
+      try { this.game[this.game._openWindow].close(); } catch (error) {}
+      this.game.dialogOpen = false;
+      this.game._openWindow = null;
+    }
+    if (this.game.inputStatus) this.game.inputStatus.clearTool();
+    var pauseButton = document.getElementById('pauseRequest');
+    if (pauseButton) pauseButton.disabled = true;
+  }
+  var disasterSidebar = document.getElementById('disasterSidebar');
+  if (disasterSidebar) disasterSidebar.classList.add('hidden');
+  this._showSpectateControls();
+  this._notify('You reached the goal! Your city is now locked. You can spectate players still competing.');
+};
+
+MultiplayerLobby.prototype._markEliminated = function(playerName) {
+  if (this.eliminated) return;
+  this.eliminated = true;
+  if (this.game) {
+    this.ownSpectateSnapshot = this._createSpectateSnapshot();
+    this.game.multiplayerReadOnly = true;
+    this.game.isPaused = true;
+    this._setCityControlsLocked(true);
+    if (this.game.dialogOpen && this.game._openWindow && this.game[this.game._openWindow]) {
+      try { this.game[this.game._openWindow].close(); } catch (error) {}
+      this.game.dialogOpen = false;
+      this.game._openWindow = null;
+    }
+    if (this.game.inputStatus) this.game.inputStatus.clearTool();
+    var pauseButton = document.getElementById('pauseRequest');
+    if (pauseButton) pauseButton.disabled = true;
+  }
+  if (this.progressTimer) window.clearInterval(this.progressTimer);
+  var disasterSidebar = document.getElementById('disasterSidebar');
+  if (disasterSidebar) disasterSidebar.classList.add('hidden');
+  if (this.spectateStateTimer) Object.keys(this.spectators).forEach(function(spectatorId) { this._sendSpectateSnapshot(spectatorId); }, this);
+  this._showSpectateControls();
+  this._notify((playerName || this.name) + ' has been eliminated. You can spectate the remaining players.');
+};
+
+MultiplayerLobby.prototype._startSpectating = function() {
+  if ((!this.roundEnded && !this.eliminated && !this.finished) || !this.game) return;
+  var select = document.getElementById('spectatePlayerSelect');
+  var target = select && select.value;
+  if (!target || !this.players.some(function(player) { return player.id === target && !player.finished && !player.eliminated; })) {
+    this._notify('Choose a player who is still in the game.');
+    return;
+  }
+  if (this.spectatingPlayerId) this._send({type: 'spectate-stop', targetPlayer: this.spectatingPlayerId, requester: this.playerId});
+  if (!this.ownSpectateSnapshot) this.ownSpectateSnapshot = this._createSpectateSnapshot();
+  this.spectatingPlayerId = target;
+  Object.keys(this.cursorNodes).forEach(function(id) {
+    var node = this.cursorNodes[id];
+    if (node && node.parentNode) node.parentNode.removeChild(node);
+    delete this.cursorNodes[id];
+    delete this.remoteCursorPositions[id];
+  }, this);
+  var player = this.players.find(function(entry) { return entry.id === target; });
+  var returnButton = document.getElementById('returnToOwnCityButton');
+  if (returnButton) returnButton.classList.remove('hidden');
+  this._send({type: 'spectate-request', targetPlayer: target, requester: this.playerId});
+  this._notify('Requesting ' + (player ? player.name : 'player') + "'s city…");
+};
+
+MultiplayerLobby.prototype._returnToOwnCity = function() {
+  if (this.spectatingPlayerId) this._send({type: 'spectate-stop', targetPlayer: this.spectatingPlayerId, requester: this.playerId});
+  this.spectatingPlayerId = null;
+  if (this.ownSpectateSnapshot) this._applySpectateSnapshot(this.ownSpectateSnapshot, true);
+  var returnButton = document.getElementById('returnToOwnCityButton');
+  if (returnButton) returnButton.classList.add('hidden');
+  Object.keys(this.cursorNodes).forEach(function(id) {
+    var node = this.cursorNodes[id];
+    if (node && node.parentNode) node.parentNode.removeChild(node);
+    delete this.cursorNodes[id];
+    delete this.remoteCursorPositions[id];
+  }, this);
+  this._notify('Returned to your own city. Your city is locked because the game has ended.');
+};
+
+MultiplayerLobby.prototype._startCountdown = function() {
+  if (this.countdown) window.clearInterval(this.countdown);
+  var self = this;
+  var output = document.getElementById('competitiveTimer');
+  var deadline = this.matchStartedAt + this.timeLimit * 1000;
+  var update = function() {
+    var remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    var minutes = Math.floor(remaining / 60);
+    var seconds = remaining % 60;
+    if (output) output.textContent = 'Time left: ' + minutes + ':' + String(seconds).padStart(2, '0');
+    if (remaining <= 0) {
+      window.clearInterval(self.countdown);
+      if (self.isHost && !self.roundEnded) {
+        if (self.goal === 'population') {
+          var winner = self.players.slice().sort(function(a, b) {
+            var aValue = Number(a.population || 0);
+            var bValue = Number(b.population || 0);
+            return bValue - aValue;
+          })[0];
+          if (winner) self._announceWinner(winner.name);
+        } else {
+          self._announceWinner('', 'time-limit', '');
+        }
+      }
+    }
+  };
+  update();
+  this.countdown = window.setInterval(update, 250);
+};
+MultiplayerLobby.prototype._fillDisasterTargets = function() {
+  var select = document.getElementById('disasterTarget');
+  if (!select) return;
+  select.innerHTML = '';
+  this.players.filter(function(player) { return player.id !== this.playerId && !player.finished && !player.eliminated; }, this).forEach(function(player) {
+    var option = document.createElement('option');
+    option.value = player.id;
+    option.textContent = player.name;
+    select.appendChild(option);
+  });
+};
+
+MultiplayerLobby.prototype._sendDisaster = function(disaster) {
+  if (!this.game || this.mode !== 'versus' || this.roundEnded || this.eliminated) return;
+  var target = document.getElementById('disasterTarget').value;
+  var opponent = this.players.find(function(player) { return player.id === target && player.id !== this.playerId && !player.finished && !player.eliminated; }, this);
+  if (!target || !opponent) return this._notify('Choose an opponent. You cannot target your own city.');
+  var budget = this.game.simulation.budget;
+  if (budget.totalFunds < 10000) {
+    return this._notify('Not enough money for ' + disaster + '. It costs $10,000; you only have $' + budget.totalFunds.toLocaleString() + '.');
+  }
+  budget.spend(10000);
+  this._send({type: 'disaster', target: target, disaster: disaster});
+  this._notify(disaster + ' sent for $10,000.');
+};
+MultiplayerLobby.prototype.requestSharedDisaster = function(disaster) {
+  if (!this.started || this.mode !== 'cooperate' || !this.game) return false;
+  var allowed = ['Monster', 'Fire', 'Flood', 'Crash', 'Meltdown', 'Tornado'];
+  if (allowed.indexOf(disaster) === -1) return false;
+  if (this.isHost) {
+    var position = this._applyDisaster(disaster, false, this.name);
+    this._sendSharedState();
+    this._send({type: 'shared-disaster', disaster: disaster, playerName: this.name, position: position});
+  } else {
+    this._send({type: 'shared-disaster-request', id: this.playerId, disaster: disaster});
+  }
+  return true;
+};
+
+MultiplayerLobby.prototype._applyDisaster = function(disaster, remote, playerName, position) {
+  if (!this.game) return null;
+  var simulation = this.game.simulation;
+  var spriteManager = simulation.spriteManager;
+  var previousSharedDisaster = this.game._applyingSharedDisaster;
+  this.game._applyingSharedDisaster = !!remote;
+  try {
+    switch (disaster) {
+      case 'Monster':
+        if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) spriteManager.makeMonsterAt(position.x, position.y);
+        else spriteManager.makeMonster();
+        break;
+      case 'Fire': simulation.disasterManager.makeFire(); break;
+      case 'Flood': simulation.disasterManager.makeFlood(); break;
+      case 'Crash': simulation.disasterManager.makeCrash(); break;
+      case 'Meltdown': simulation.disasterManager.makeMeltdown(); break;
+      case 'Tornado':
+        spriteManager.makeTornado(position && position.x, position && position.y, !!remote);
+        break;
+      default: return null;
+    }
+  } finally {
+    this.game._applyingSharedDisaster = previousSharedDisaster;
+  }
+  var spriteType = disaster === 'Tornado' ? 6 : (disaster === 'Monster' ? 5 : null);
+  var sprite = spriteType === null ? null : spriteManager.getSprite(spriteType);
+  var result = sprite ? {x: sprite.worldX, y: sprite.worldY} : null;
+  var actor = String(playerName || this.name || 'A player').slice(0, 15);
+  this._notify(actor + ' started a ' + disaster + ' disaster.');
+  return result;
+};
+
+MultiplayerLobby.prototype.leave = function(announce) {
+  announce = announce !== false;
+  if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
+  this._joinTimeout = null;
+  if (announce && this.channel) this._send({type: 'player-left', id: this.playerId});
+  if (this.spectatingPlayerId) this._send({type: 'spectate-stop', targetPlayer: this.spectatingPlayerId, requester: this.playerId});
+  if (this.spectateStateTimer) window.clearInterval(this.spectateStateTimer);
+  if (this.channel) this.channel.close();
+  this.channel = null;
+  if (this._heartbeatTimer) window.clearInterval(this._heartbeatTimer);
+  if (this.progressTimer) window.clearInterval(this.progressTimer);
+  if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
+  if (this.remoteCursorRefreshTimer) window.clearInterval(this.remoteCursorRefreshTimer);
+  if (this.countdown) window.clearInterval(this.countdown);
+  if (this._pointerMove) {
+    var canvas = document.getElementById('MicropolisCanvas');
+    if (canvas) canvas.removeEventListener('pointermove', this._pointerMove);
+  }
+  if (this._positionCursorLayer) {
+    window.removeEventListener('resize', this._positionCursorLayer);
+    window.removeEventListener('scroll', this._positionCursorLayer, true);
+  }
+  if (this.cursorLayer && this.cursorLayer.parentNode) this.cursorLayer.parentNode.removeChild(this.cursorLayer);
+  document.getElementById('lobbyPanel').classList.add('hidden');
+  document.getElementById('competitiveStatus').classList.add('hidden');
+  document.getElementById('disasterSidebar').classList.add('hidden');
+  document.getElementById('spectateControls').classList.add('hidden');
+  document.getElementById('multiplayerMenu').classList.remove('hidden');
+  this.started = false;
+};
+
+export { MultiplayerLobby }; + Number(player.funds || player.finishFunds || 0).toLocaleString();
+    var result = timedRace && player.didNotFinish ? 'Did not finish' : (timedRace && player.finished ? 'Finished' : '');
+    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td><td>' + safeText(result) + '</td></tr>';
   }).join('');
   if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
   panel.classList.remove('hidden');
