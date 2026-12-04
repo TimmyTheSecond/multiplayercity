@@ -1,10 +1,12 @@
 import { ModalWindow } from './modalWindow.js';
+import { SAVE_WINDOW_CLOSED } from './messages.ts';
 import { Storage } from './storage.js';
 
 var SaveWindow = ModalWindow(function() {
   var container = document.getElementById('saveSlotsList');
   var createButton = document.getElementById('createSaveSlot');
   var self = this;
+  document.getElementById('closeSaveSlots').addEventListener('click', function() { self.close(); });
   createButton.addEventListener('click', function() {
     var input = document.getElementById('saveSlotName');
     var name = input.value.trim();
@@ -106,7 +108,7 @@ SaveWindow.prototype.open = function(game) {
 
 SaveWindow.prototype.close = function() {
   this._toggleDisplay();
-  this._emitEvent('SAVE_WINDOW_CLOSED');
+  this._emitEvent(SAVE_WINDOW_CLOSED);
 };
 
 export { SaveWindow };
