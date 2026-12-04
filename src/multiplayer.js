@@ -89,6 +89,8 @@ function MultiplayerLobby(startGame) {
   this.spectators = Object.create(null);
   this.spectatingPlayerId = null;
   this.eliminated = false;
+  this.finished = false;
+  this.matchStartedAt = 0;
   this.ownSpectateSnapshot = null;
   this.roundEnded = false;
   this.currentCityGame = false;
@@ -333,11 +335,8 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     if (!wasHost && this.isHost && !this.eliminated) this._applyPermissions();
     if (this.isHost) this._broadcastRoster();
     if (this.started && this.mode === 'versus' && !this.roundEnded) {
-      if (this.players.length === 1) {
-        var remaining = this.players[0];
-        if (this.isHost) this._announceWinner(remaining.name, 'forfeit', leavingPlayer ? leavingPlayer.name : 'Opponent');
-        else this._endRound(remaining.name, 'forfeit', leavingPlayer ? leavingPlayer.name : 'Opponent');
-      }
+      var remainingPlayers = this.players.filter(function(player) { return !player.finished && !player.eliminated; });
+      if (remainingPlayers.length <= 1 && this.isHost) this._announceWinner(remainingPlayers.length ? remainingPlayers[0].name : 'No winner', 'forfeit', leavingPlayer ? leavingPlayer.name : 'Opponent');
     } else if (this.started && this.mode === 'cooperate') {
       this._notify((leavingPlayer ? leavingPlayer.name : 'A player') + ' left the shared city.');
     }
@@ -348,7 +347,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this.mode = message.mode;
     this.goal = message.goal;
     this.timeLimit = message.timeLimit;
-    this._launch(message.map, message.cityName);
+    this._launch(message.map, message.cityName, message.startedAt);
     return;
   }
 
@@ -356,8 +355,19 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._renderCursor(message);
     return;
   }
+  if (message.type === 'player-finished' && this.mode === 'versus') {
+    var finishedPlayer = this.players.find(function(player) { return player.id === message.id; });
+    if (finishedPlayer) Object.assign(finishedPlayer, message.stats || {}, {finished: true, eliminated: false});
+    this._renderPlayers();
+    this._renderStandings();
+    this._refreshSpectateOptions();
+    if (message.id === this.playerId) this._markFinished();
+    else this._notify((finishedPlayer ? finishedPlayer.name : 'A player') + ' reached the goal and finished.');
+    return;
+  }
   if (message.type === 'player-eliminated' && this.mode === 'versus') {
-    this.players = this.players.filter(function(player) { return player.id !== message.id; });
+    var eliminatedPlayer = this.players.find(function(player) { return player.id === message.id; });
+    if (eliminatedPlayer) Object.assign(eliminatedPlayer, message.stats || {}, {eliminated: true, finished: false});
     delete this.spectators[message.id];
     this._renderPlayers();
     this._renderStandings();
@@ -396,6 +406,12 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   }
 
   if (message.type === 'disaster' && message.target === this.playerId && this.mode === 'versus' && message.sender !== this.playerId) this._applyDisaster(message.disaster, false);
+  if (message.type === 'competitive-complete' && this.mode === 'versus') {
+    this.players = message.players || this.players;
+    this._renderStandings();
+    this._endRound(message.name, message.reason || 'last-player', message.loser || '');
+    return;
+  }
   if (message.type === 'winner') this._endRound(message.name, message.reason, message.loser);
 };
 MultiplayerLobby.prototype._broadcastRoster = function() {
@@ -426,14 +442,17 @@ MultiplayerLobby.prototype.start = function() {
   this.eliminated = false;
   var saveData = {};
   this.startMap.save(saveData);
-  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, cityName: 'Shared City', map: saveData});
-  this._launch(saveData, 'Shared City');
+  this.matchStartedAt = Date.now();
+  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, startedAt: this.matchStartedAt, cityName: 'Shared City', map: saveData});
+  this._launch(saveData, 'Shared City', this.matchStartedAt);
 };
 
-MultiplayerLobby.prototype._launch = function(mapData, cityName) {
+MultiplayerLobby.prototype._launch = function(mapData, cityName, startedAt) {
   this.started = true;
   this.roundEnded = false;
   this.eliminated = false;
+  this.finished = false;
+  this.matchStartedAt = Number(startedAt) || Date.now();
   this.spectatingPlayerId = null;
   this.ownSpectateSnapshot = null;
   this.spectators = Object.create(null);
@@ -805,10 +824,10 @@ MultiplayerLobby.prototype._applySharedState = function(message) {
 };
 
 MultiplayerLobby.prototype._sendProgress = function() {
-  if (!this.game || !this.channel || this.roundEnded || this.eliminated) return;
+  if (!this.game || !this.channel || this.roundEnded || this.eliminated || this.finished) return;
   var evaluation = this.game.simulation.evaluation;
   var funds = this.game.simulation.budget.totalFunds;
-  var progress = {population: evaluation.cityPop || 0, score: evaluation.cityScore || 0, cityClass: evaluation.cityClass || 'VILLAGE', funds: funds, bankrupt: funds <= 0};
+  var progress = {population: evaluation.cityPop || 0, score: evaluation.cityScore || 0, cityClass: evaluation.cityClass || 'VILLAGE', funds: funds, bankrupt: funds <= 0, elapsedSeconds: Math.max(0, Math.floor((Date.now() - this.matchStartedAt) / 1000))};
   var own = this.players.find(function(player) { return player.id === this.playerId; }, this);
   if (own) Object.assign(own, progress);
   this._send({type: 'progress', id: this.playerId, name: this.name, progress: progress});
@@ -830,29 +849,63 @@ MultiplayerLobby.prototype._renderStandings = function() {
 MultiplayerLobby.prototype._checkGoal = function(message) {
   if (this.mode !== 'versus' || !message.progress || !this.isHost || this.roundEnded) return;
   var activePlayer = this.players.find(function(player) { return player.id === message.id; });
-  if (!activePlayer) return;
+  if (!activePlayer || activePlayer.finished || activePlayer.eliminated) return;
+  Object.assign(activePlayer, message.progress);
   if (message.progress.bankrupt) {
     var eliminatedName = message.name || activePlayer.name;
-    this.players = this.players.filter(function(player) { return player.id !== message.id; });
-    this._send({type: 'player-eliminated', id: message.id, name: eliminatedName});
+    activePlayer.eliminated = true;
+    activePlayer.finished = false;
+    activePlayer.status = 'Bankrupt';
+    activePlayer.finishTime = null;
+    this._send({type: 'player-eliminated', id: message.id, name: eliminatedName, stats: activePlayer});
+    if (message.id === this.playerId) this._markEliminated(eliminatedName);
+    else this._notify(eliminatedName + ' was eliminated.');
+    this._broadcastRoster();
     this._renderPlayers();
     this._renderStandings();
     this._refreshSpectateOptions();
     this._fillDisasterTargets();
-    if (message.id === this.playerId) this._markEliminated(eliminatedName);
-    else this._notify(eliminatedName + ' was eliminated.');
-    this._broadcastRoster();
-    if (this.players.length === 1) this._announceWinner(this.players[0].name, 'last-player', eliminatedName);
+    this._checkLastStanding();
     return;
   }
   var won = this.goal === 'town' ? message.progress.population >= GOAL_POPULATION.town : this.goal === 'city' ? message.progress.population >= GOAL_POPULATION.city : false;
-  if (won) this._announceWinner(message.name, 'goal', '');
+  if (won) {
+    activePlayer.finished = true;
+    activePlayer.eliminated = false;
+    activePlayer.status = 'Finished';
+    activePlayer.finishTime = Number.isFinite(Number(message.progress.elapsedSeconds)) ? Number(message.progress.elapsedSeconds) : Math.max(0, Math.floor((Date.now() - this.matchStartedAt) / 1000));
+    activePlayer.finishPopulation = Number(message.progress.population || 0);
+    activePlayer.finishScore = Number(message.progress.score || 0);
+    activePlayer.finishFunds = Number(message.progress.funds || 0);
+    this._send({type: 'player-finished', id: message.id, stats: activePlayer});
+    if (message.id === this.playerId) this._markFinished();
+    else this._notify(activePlayer.name + ' reached the goal and finished.');
+    this._broadcastRoster();
+    this._renderPlayers();
+    this._renderStandings();
+    this._refreshSpectateOptions();
+    this._checkLastStanding();
+  }
+};
+
+MultiplayerLobby.prototype._checkLastStanding = function() {
+  if (!this.isHost || this.roundEnded) return;
+  var active = this.players.filter(function(player) { return !player.finished && !player.eliminated; });
+  if (active.length <= 1) {
+    var last = active[0] || null;
+    this._announceWinner(last ? last.name : 'No winner', 'last-player', '');
+  }
 };
 
 MultiplayerLobby.prototype._announceWinner = function(name, reason, loser) {
   if (this.roundEnded) return;
-  this._send({type: 'winner', name: name, reason: reason || 'goal', loser: loser || ''});
-  this._endRound(name, reason || 'goal', loser || '');
+  var active = this.players.filter(function(player) { return !player.finished && !player.eliminated; });
+  if (active.length === 1) {
+    active[0].lastStanding = true;
+    active[0].status = 'Last standing';
+  }
+  this._send({type: 'competitive-complete', name: name, reason: reason || 'last-player', loser: loser || '', players: this.players});
+  this._endRound(name, reason || 'last-player', loser || '');
 };
 
 MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
@@ -892,6 +945,7 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
     result.classList.remove('hidden');
   }
   this._showSpectateControls();
+  this._showFinalLeaderboard(name);
   if (name === this.name && loser !== this.name) this._notify('You win! ' + (reason === 'forfeit' ? 'Your opponent left.' : ''));
   else if (loser === this.name) this._notify('You lost. ' + (reason === 'bankruptcy' ? 'Your city went bankrupt.' : ''));
   else this._notify((loser ? loser + ' lost. ' : '') + name + ' wins!');
@@ -968,10 +1022,33 @@ MultiplayerLobby.prototype._refreshSpectateOptions = function() {
 };
 
 MultiplayerLobby.prototype._showSpectateControls = function() {
-  if (this.mode !== 'versus' || (!this.roundEnded && !this.eliminated)) return;
+  if (this.mode !== 'versus' || (!this.roundEnded && !this.eliminated && !this.finished)) return;
   var controls = document.getElementById('spectateControls');
   if (controls) controls.classList.remove('hidden');
   this._refreshSpectateOptions();
+};
+
+MultiplayerLobby.prototype._markFinished = function() {
+  if (this.finished || this.roundEnded) return;
+  this.finished = true;
+  if (this.game) {
+    this.ownSpectateSnapshot = this._createSpectateSnapshot();
+    this.game.multiplayerReadOnly = true;
+    this.game.isPaused = true;
+    this._setCityControlsLocked(true);
+    if (this.game.dialogOpen && this.game._openWindow && this.game[this.game._openWindow]) {
+      try { this.game[this.game._openWindow].close(); } catch (error) {}
+      this.game.dialogOpen = false;
+      this.game._openWindow = null;
+    }
+    if (this.game.inputStatus) this.game.inputStatus.clearTool();
+    var pauseButton = document.getElementById('pauseRequest');
+    if (pauseButton) pauseButton.disabled = true;
+  }
+  var disasterSidebar = document.getElementById('disasterSidebar');
+  if (disasterSidebar) disasterSidebar.classList.add('hidden');
+  this._showSpectateControls();
+  this._notify('You reached the goal! Your city is now locked. You can spectate players still competing.');
 };
 
 MultiplayerLobby.prototype._markEliminated = function(playerName) {
@@ -994,16 +1071,13 @@ MultiplayerLobby.prototype._markEliminated = function(playerName) {
   if (this.progressTimer) window.clearInterval(this.progressTimer);
   var disasterSidebar = document.getElementById('disasterSidebar');
   if (disasterSidebar) disasterSidebar.classList.add('hidden');
-  if (this.spectateStateTimer) {
-    Object.keys(this.spectators).forEach(function(spectatorId) { this._sendSpectateSnapshot(spectatorId); }, this);
-    window.clearInterval(this.spectateStateTimer);
-  }
+  if (this.spectateStateTimer) Object.keys(this.spectators).forEach(function(spectatorId) { this._sendSpectateSnapshot(spectatorId); }, this);
   this._showSpectateControls();
   this._notify((playerName || this.name) + ' has been eliminated. You can spectate the remaining players.');
 };
 
 MultiplayerLobby.prototype._startSpectating = function() {
-  if ((!this.roundEnded && !this.eliminated) || !this.game) return;
+  if ((!this.roundEnded && !this.eliminated && !this.finished) || !this.game) return;
   var select = document.getElementById('spectatePlayerSelect');
   var target = select && select.value;
   if (!target || !this.players.some(function(player) { return player.id === target; })) {
