@@ -57,6 +57,8 @@ SaveWindow.prototype.setStatus = function(message) {
 
 SaveWindow.prototype.render = function() {
   var list = document.getElementById('saveSlotsList');
+  list.style.maxHeight = '45vh';
+  list.style.overflowY = 'auto';
   var slots = Storage.getSaveSlots();
   list.innerHTML = '';
   if (!slots.length) {
@@ -65,6 +67,7 @@ SaveWindow.prototype.render = function() {
   slots.forEach(function(slot) {
     var row = document.createElement('div');
     row.className = 'saveSlotRow padding10';
+    row.style.borderBottom = '1px solid #bbb';
     var title = document.createElement('strong');
     title.textContent = slot.name;
     var date = document.createElement('small');
@@ -75,12 +78,14 @@ SaveWindow.prototype.render = function() {
     overwrite.setAttribute('data-action', 'overwrite');
     overwrite.setAttribute('data-id', slot.id);
     overwrite.className = 'dialogOK';
+    overwrite.style.margin = '6px 6px 0 0';
     var remove = document.createElement('button');
     remove.type = 'button';
     remove.textContent = 'Delete';
     remove.setAttribute('data-action', 'delete');
     remove.setAttribute('data-id', slot.id);
     remove.className = 'cancel';
+    remove.style.marginTop = '6px';
     row.appendChild(title);
     row.appendChild(document.createElement('br'));
     row.appendChild(date);
@@ -103,7 +108,9 @@ SaveWindow.prototype.open = function(game) {
   this.setStatus('');
   this.render();
   this._toggleDisplay();
-  document.getElementById('saveSlotName').focus();
+  var input = document.getElementById('saveSlotName');
+  input.value = game.name || 'My Town';
+  input.focus();
 };
 
 SaveWindow.prototype.close = function() {
