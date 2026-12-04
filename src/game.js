@@ -624,7 +624,7 @@ Game.prototype.handlePause = function() {
 
 
 Game.prototype.handleInput = function() {
-  if (this._isMultiplayerReadOnly()) {
+  if (this._isMultiplayerReadOnly() && !(this.multiplayerLobby && this.multiplayerLobby.spectatingPlayerId)) {
     this.inputStatus.left = this.inputStatus.right = this.inputStatus.up = this.inputStatus.down = false;
     return;
   }
