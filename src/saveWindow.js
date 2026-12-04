@@ -100,8 +100,8 @@ SaveWindow.prototype.render = function() {
 
 SaveWindow.prototype.open = function(game) {
   this.game = game;
-  this.render();
   this.setStatus('');
+  this.render();
   this._toggleDisplay();
   document.getElementById('saveSlotName').focus();
 };
