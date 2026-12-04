@@ -537,6 +537,12 @@ MultiplayerLobby.prototype._applyPermissions = function() {
   var settings = document.getElementById('settingsRequest');
   var pause = document.getElementById('pauseRequest');
   var disaster = document.getElementById('disasterRequest');
+  var save = document.getElementById('saveRequest');
+  if (save) {
+    var competitive = active && this.mode === 'versus';
+    save.disabled = competitive;
+    save.title = competitive ? 'Saving is disabled in Competitive matches.' : '';
+  }
   if (budget) {
     budget.disabled = restrictGuestControls;
     budget.removeAttribute('aria-disabled');
