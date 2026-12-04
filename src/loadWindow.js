@@ -20,12 +20,16 @@ var LoadWindow = ModalWindow(function() {
       if (!slot || !window.confirm('Delete "' + slot.name + '"? This cannot be undone.')) return;
       Storage.deleteSaveSlot(id);
       self.render();
+      var loadButton = document.getElementById('splashLoad');
+      if (loadButton) loadButton.disabled = Storage.getSaveSlots().length === 0;
     }
   });
 });
 
 LoadWindow.prototype.render = function() {
   var list = document.getElementById('loadSlotsList');
+  list.style.maxHeight = '45vh';
+  list.style.overflowY = 'auto';
   var slots = Storage.getSaveSlots();
   list.innerHTML = '';
   if (!slots.length) {
@@ -35,6 +39,7 @@ LoadWindow.prototype.render = function() {
   slots.forEach(function(slot) {
     var row = document.createElement('div');
     row.className = 'saveSlotRow padding10';
+    row.style.borderBottom = '1px solid #bbb';
     var title = document.createElement('strong');
     title.textContent = slot.name;
     var date = document.createElement('small');
@@ -43,12 +48,14 @@ LoadWindow.prototype.render = function() {
     load.type = 'button';
     load.textContent = 'Load';
     load.className = 'dialogOK';
+    load.style.margin = '6px 6px 0 0';
     load.setAttribute('data-action', 'load');
     load.setAttribute('data-id', slot.id);
     var remove = document.createElement('button');
     remove.type = 'button';
     remove.textContent = 'Delete';
     remove.className = 'cancel';
+    remove.style.marginTop = '6px';
     remove.setAttribute('data-action', 'delete');
     remove.setAttribute('data-id', slot.id);
     row.appendChild(title);
