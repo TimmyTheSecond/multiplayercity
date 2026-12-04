@@ -1079,11 +1079,13 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var population = Number(player.population || player.finishPopulation || 0).toLocaleString();
     var cityClass = safeText(player.cityClass || '—');
     var score = Number(player.score || player.finishScore || 0).toLocaleString();
-    var funds = '  }).join('');
+    var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
+    var result = timedRace && player.didNotFinish ? 'Did not finish' : (timedRace && player.finished ? 'Finished' : '');
+    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td><td>' + safeText(result) + '</td></tr>';
+  }).join('');
   if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
   panel.classList.remove('hidden');
 };
-
 MultiplayerLobby.prototype._createSpectateSnapshot = function() {
   if (!this.game || !this.game.simulation) return null;
   var state = {name: this.game.name, everClicked: this.game.everClicked};
