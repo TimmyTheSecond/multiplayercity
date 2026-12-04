@@ -322,7 +322,7 @@ Game.prototype._isVersusGame = function() {
 };
 
 Game.prototype._isMultiplayerReadOnly = function() {
-  return !!(this.multiplayerReadOnly || (this.multiplayerLobby && this.multiplayerLobby.roundEnded && this.multiplayerLobby.mode === 'versus'));
+  return !!(this.multiplayerReadOnly || (this.multiplayerLobby && (this.multiplayerLobby.roundEnded || this.multiplayerLobby.eliminated) && this.multiplayerLobby.mode === 'versus'));
 };
 
 Game.prototype._isCooperativeGame = function() {
