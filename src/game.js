@@ -524,8 +524,15 @@ var makeWindowOpenHandler = function(winName, customFn) {
 };
 
 
-Game.prototype.handleDebugRequest = makeWindowOpenHandler('debug');
+Game.prototype.handleDebugRequest = function() {
+  if (this._isMultiplayerReadOnly()) return;
+  makeWindowOpenHandler('debug').call(this);
+};
 Game.prototype.handleDisasterRequest = function() {
+  if (this._isMultiplayerReadOnly()) {
+    this._notifyPermissionDenied('This Elimination game has ended.');
+    return;
+  }
   if ((this._isMultiplayerGuest() && !this._isCooperativeGame()) || this._isVersusGame()) {
     this._notifyPermissionDenied(this._isVersusGame() ? 'In Elimination, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
