@@ -521,6 +521,7 @@ MultiplayerLobby.prototype._placeInviteButton = function() {
 MultiplayerLobby.prototype._setCityControlsLocked = function(locked) {
   document.querySelectorAll('.toolButton, #budgetRequest, #settingsRequest, #disasterRequest, #pauseRequest, #debugRequest, #saveRequest').forEach(function(control) {
     control.disabled = !!locked;
+    control.style.pointerEvents = locked ? 'none' : '';
   });
 };
 
