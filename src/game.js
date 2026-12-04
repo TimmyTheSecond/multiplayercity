@@ -344,7 +344,7 @@ Game.prototype.handleDisasterWindowClosure = function(request) {
     return;
   }
   if ((this._isMultiplayerGuest() && !this._isCooperativeGame()) || this._isVersusGame()) {
-    this._notifyPermissionDenied(this._isVersusGame() ? 'In Versus, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
+    this._notifyPermissionDenied(this._isVersusGame() ? 'In Elimination, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
   }
 
@@ -527,7 +527,7 @@ var makeWindowOpenHandler = function(winName, customFn) {
 Game.prototype.handleDebugRequest = makeWindowOpenHandler('debug');
 Game.prototype.handleDisasterRequest = function() {
   if ((this._isMultiplayerGuest() && !this._isCooperativeGame()) || this._isVersusGame()) {
-    this._notifyPermissionDenied(this._isVersusGame() ? 'In Versus, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
+    this._notifyPermissionDenied(this._isVersusGame() ? 'In Elimination, use the disaster panel to target an opponent.' : 'Only the host can create disasters.');
     return;
   }
   makeWindowOpenHandler('disaster').call(this);
