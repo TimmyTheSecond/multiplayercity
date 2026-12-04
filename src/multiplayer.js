@@ -583,7 +583,7 @@ MultiplayerLobby.prototype._attachGame = function(game) {
     };
     this._positionCursorLayer();
     this._pointerMove = function(event) {
-      if (!self.started || (self.mode !== 'cooperate' && (self.mode !== 'versus' || self.eliminated || self.spectatingPlayerId || self.roundEnded)) || Date.now() - self.lastPointerSent < 40) return;
+      if (!self.started || (self.mode !== 'cooperate' && (self.mode !== 'versus' || self.eliminated || self.spectatingPlayerId)) || Date.now() - self.lastPointerSent < 40) return;
       var rect = canvas.getBoundingClientRect();
       var gameCanvas = self.game && self.game.gameCanvas;
       if (!rect.width || !rect.height || !gameCanvas || !gameCanvas._tileSet) return;
