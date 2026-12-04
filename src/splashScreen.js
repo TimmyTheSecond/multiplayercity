@@ -15,6 +15,7 @@ import $ from "jquery";
 
 import { Config } from './config.js';
 import { Game } from './game.js';
+import { LoadWindow } from './loadWindow.js';
 import { MapGenerator } from './mapGenerator.js';
 import { MultiplayerLobby } from './multiplayer.js';
 import { createMultiplayerMarkup } from './multiplayerMarkup.js';
@@ -89,6 +90,7 @@ function SplashScreen(tileSet, snowTileSet, spriteSheet) {
     return new Game(map, self.tileSet, self.snowTileSet, self.spriteSheet, Simulation.LEVEL_EASY, cityName);
   });
   this.multiplayerLobby.setMap(this.map);
+  this.loadWindow = new LoadWindow('opaque', 'loadWindow');
 
   // Set up listeners on buttons. When play is clicked, we will move on to get the player's desired
   // difficulty level and city name before launching the game properly
@@ -98,7 +100,7 @@ function SplashScreen(tileSet, snowTileSet, spriteSheet) {
 
   // Conditionally enable load/save buttons
   $('#saveRequest').prop('disabled', !Storage.canStore);
-  $('#splashLoad').prop('disabled', !(Storage.canStore && Storage.getSavedGame() !== null));
+  $('#splashLoad').prop('disabled', !(Storage.canStore && Storage.getSaveSlots().length > 0));
 
   // Paint the minimap
   this.splashCanvas = new SplashCanvas('splashContainer', tileSet);
@@ -123,25 +125,18 @@ var regenerateMap = function(e) {
 // Fetches game data from the storage manager, and launches the game. We won't return from here
 var handleLoad = function(e) {
   e.preventDefault();
-
-  var savedGame = Storage.getSavedGame();
-
-  if (savedGame === null)
-    return;
-
-  // Remove installed event listeners
-  $('#splashLoad').off('click');
-  $('#splashGenerate').off('click');
-  $('#splashPlay').off('click');
-
-  // Hide the splashscreen UI
-  $('#splash').toggle();
-
-  // Launch
-  var g = new Game(savedGame, this.tileSet, this.snowTileSet, this.spriteSheet, Simulation.LEVEL_EASY, name);
-  window.micropolisGameActive = true;
-  window.micropolisHasUnsavedChanges = false;
-  this.multiplayerLobby.setGame(g);
+  var self = this;
+  if (!Storage.getSaveSlots().length) return;
+  this.loadWindow.open(function(savedGame) {
+    $('#splashLoad').off('click');
+    $('#splashGenerate').off('click');
+    $('#splashPlay').off('click');
+    $('#splash').toggle();
+    var game = new Game(savedGame, self.tileSet, self.snowTileSet, self.spriteSheet, Simulation.LEVEL_EASY, savedGame.name);
+    window.micropolisGameActive = true;
+    window.micropolisHasUnsavedChanges = false;
+    self.multiplayerLobby.setGame(game);
+  });
 };
 
 
