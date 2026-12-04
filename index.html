@@ -369,14 +369,25 @@
         </div>
       </div>
       <div class="hidden modal shadow" id="saveWindow">
-        <header id="saveHeader" class="saveHeader padding10 chunk alignCenter">
-          Save
-        </header>
-        <div id="saveContainer" class="alignCenter padding10 open">
-          Game Saved!
-          <form id="saveForm" class="alignCenter margin10">
-            <input type="submit" id="saveOK" class="dialogOK" value="OK">
-          </form>
+        <header id="saveHeader" class="saveHeader padding10 chunk alignCenter">Save game</header>
+        <div id="saveContainer" class="padding10 open">
+          <p id="saveSlotCount" class="alignCenter"></p>
+          <div class="alignCenter margin10">
+            <label for="saveSlotName">New save name</label>
+            <input id="saveSlotName" class="textInput" type="text" maxlength="24" placeholder="My Town">
+            <button id="createSaveSlot" class="dialogOK" type="button">Create save</button>
+          </div>
+          <p id="saveSlotsStatus" class="alignCenter" aria-live="polite"></p>
+          <div id="saveSlotsList"></div>
+          <div class="alignCenter margin10"><button id="closeSaveSlots" class="cancel" type="button">Close</button></div>
+        </div>
+      </div>
+      <div class="hidden modal shadow" id="loadWindow">
+        <header class="saveHeader padding10 chunk alignCenter">Load game</header>
+        <div class="padding10 open">
+          <p class="alignCenter">Choose a saved game to load. You can also delete saves here.</p>
+          <div id="loadSlotsList"></div>
+          <div class="alignCenter margin10"><button id="closeLoadSlots" class="cancel" type="button">Close</button></div>
         </div>
       </div>
       <div class="hidden modal shadow" id="screenshotLinkWindow">
