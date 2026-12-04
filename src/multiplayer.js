@@ -911,7 +911,7 @@ MultiplayerLobby.prototype._createSpectateSnapshot = function() {
 };
 
 MultiplayerLobby.prototype._sendSpectateSnapshot = function(target) {
-  var state = this._createSpectateSnapshot();
+  var state = this.spectatingPlayerId && this.ownSpectateSnapshot ? this.ownSpectateSnapshot : this._createSpectateSnapshot();
   if (state) this._send({type: 'spectate-state', target: target, playerId: this.playerId, state: state});
 };
 
