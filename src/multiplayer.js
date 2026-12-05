@@ -431,8 +431,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   if (message.type === 'host-left' || (message.type === 'player-kicked' && message.target === this.playerId)) {
     var exitMessage = message.type === 'host-left' ? 'The host has left. You are being returned to the main menu.' : 'You have been kicked from the lobby by the host.';
     this._notify(exitMessage);
-    var exitingLobby = this;
-    window.setTimeout(function() { exitingLobby._returnToMainMenu(); }, 5000);
+    window.setTimeout(function() { window.location.reload(); }, 5000);
     return;
   }
 
