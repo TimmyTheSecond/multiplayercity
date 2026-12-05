@@ -135,7 +135,7 @@ MultiplayerLobby.prototype._installUI = function() {
   document.getElementById('invitePlayersButton').addEventListener('click', this.inviteCurrentGame.bind(this));
   document.getElementById('closeInvitePanel').addEventListener('click', function() { document.getElementById('invitePanel').classList.add('hidden'); });
   document.getElementById('copyInviteCode').addEventListener('click', this._copyInviteCode.bind(this));
-  document.getElementById('copyLobbyLink').addEventListener('click', this._copyLobbyLink.bind(this));
+  document.getElementById('copyLobbyLink').addEventListener('click', this._copyInviteCode.bind(this));
   document.getElementById('spectatePlayerButton').addEventListener('click', this._startSpectating.bind(this));
   document.getElementById('returnToOwnCityButton').addEventListener('click', this._returnToOwnCity.bind(this));
   document.getElementById('returnToHomeButton').addEventListener('click', function() { window.location.reload(); });
@@ -701,34 +701,6 @@ MultiplayerLobby.prototype.inviteCurrentGame = function() {
 MultiplayerLobby.prototype._showInvitePanel = function() {
   document.getElementById('inviteCodeDisplay').textContent = this.room;
   document.getElementById('invitePanel').classList.remove('hidden');
-};
-
-MultiplayerLobby.prototype._copyLobbyLink = function() {
-  if (!this.room) return;
-  var inviteUrl = new URL(window.location.href);
-  inviteUrl.searchParams.set('room', this.room);
-  inviteUrl.hash = '';
-  var link = inviteUrl.toString();
-  var self = this;
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(link).then(function() {
-      self._notify('Lobby link copied. Anyone with the link can join.');
-    }).catch(function() {
-      self._notify('Copy failed. Lobby code: ' + self.room);
-    });
-    return;
-  }
-  var field = document.createElement('textarea');
-  field.value = link;
-  field.setAttribute('readonly', '');
-  field.style.position = 'fixed';
-  field.style.opacity = '0';
-  document.body.appendChild(field);
-  field.select();
-  var copied = false;
-  try { copied = document.execCommand('copy'); } catch (error) {}
-  document.body.removeChild(field);
-  this._notify(copied ? 'Lobby link copied. Anyone with the link can join.' : 'Copy failed. Lobby code: ' + this.room);
 };
 
 MultiplayerLobby.prototype._copyInviteCode = function() {
