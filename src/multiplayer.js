@@ -157,17 +157,26 @@ MultiplayerLobby.prototype._installUI = function() {
   if (sharedRoomCode) {
     // Remove the invite token immediately so refreshing returns to the clean home URL.
     window.history.replaceState({}, document.title, window.location.pathname);
-    document.getElementById('splash').style.display = 'none';
-    document.getElementById('multiplayerMenu').classList.remove('hidden');
+    var lobby = this;
+    var validJoinCode = /^[A-Za-z0-9]{4,6}$/.test(sharedRoomCode);
+    if (validJoinCode) document.getElementById('lobbyCode').value = sharedRoomCode.toUpperCase();
     document.querySelector('input[name="matchType"][value="join"]').checked = true;
-    if (/^[A-Za-z0-9]{4,6}$/.test(sharedRoomCode)) {
-      document.getElementById('lobbyCode').value = sharedRoomCode.toUpperCase();
-      this._status('Lobby link opened. Enter your player name and join.');
-    } else {
-      this._status('Invalid join link. Ask the host for a new link.');
-    }
     this._updateOptions();
-    document.getElementById('playerName').focus();
+
+    // SplashScreen reveals its loading/menu elements immediately after this
+    // constructor returns. Defer the invite screen until that reveal has run,
+    // otherwise its toggle can put the main menu back on top of the invite.
+    window.setTimeout(function() {
+      document.getElementById('splash').style.display = 'none';
+      document.getElementById('start').style.display = 'none';
+      document.getElementById('multiplayerMenu').classList.remove('hidden');
+      document.getElementById('playerName').focus();
+      if (validJoinCode) {
+        lobby._status('Lobby link opened. Enter your player name and join.');
+      } else {
+        lobby._status('Invalid join link. Ask the host for a new link.');
+      }
+    }, 0);
   }
 };
 
