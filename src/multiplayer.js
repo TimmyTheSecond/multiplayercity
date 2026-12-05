@@ -1042,7 +1042,7 @@ MultiplayerLobby.prototype._renderStandings = function() {
     var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : this.goal === 'population-target' ? Math.min(100, population / Math.max(1, this.populationTarget || 10000) * 100) : Math.max(0, Math.min(100, population / 10000 * 100));
     var status = player.lastStanding ? ' — Last standing' : (player.finished ? ' — Finished' : (player.eliminated ? ' — Bankrupt' : ''));
     var stat = 'Population ' + population.toLocaleString() + status;
-    var kick = this.isHost ? ' <button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button>' : '';
+    var kick = this.isHost && player.id !== this.playerId ? ' <button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button>' : '';
     return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + kick + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
   }, this).join('');
 };
@@ -1273,7 +1273,7 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
     var result = player.didNotFinish ? 'Did not finish' : (player.finished ? 'Finished' : '');
     var resultCell = timedRace ? '<td>' + safeText(result) + '</td>' : '';
-    var kickCell = canKickPlayers ? '<td><button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button></td>' : '';
+    var kickCell = canKickPlayers && player.id !== this.playerId ? '<td><button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button></td>' : (canKickPlayers ? '<td></td>' : '');
     return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td>' + resultCell + kickCell + '</tr>';
   }).join('');
   if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
