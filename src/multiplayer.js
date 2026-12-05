@@ -394,6 +394,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   }
 
   if (message.type === 'player-name') {
+    if (!/^[A-Za-z0-9 ]{1,15}$/.test(String(message.name || '').trim())) return;
     var renamedPlayer = this.players.find(function(player) { return player.id === message.id; });
     if (renamedPlayer) {
       renamedPlayer.name = String(message.name || '').slice(0, 15);
@@ -875,8 +876,11 @@ MultiplayerLobby.prototype._attachGame = function(game) {
 };
 
 MultiplayerLobby.prototype.changePlayerName = function(name) {
-  name = String(name || '').trim().slice(0, 15);
-  if (!name || !this.started) return false;
+  name = String(name || '').trim();
+  if (!/^[A-Za-z0-9 ]{1,15}$/.test(name) || !this.started) {
+    this._notify('Use 1–15 letters, numbers or spaces only for your player name.');
+    return false;
+  }
   this.name = name;
   var own = this.players.find(function(player) { return player.id === this.playerId; }, this);
   if (own) own.name = name;
@@ -1219,7 +1223,7 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
   if (!panel || !rows) return;
   var populationMode = this.goal === 'population';
   var timedRace = this.timeLimitEnabled && this.goal !== 'population';
-  var resultHeader = document.querySelector('#competitiveLeaderboardTable thead th:last-child');
+  var resultHeader = document.querySelector('#competitiveLeaderboardTable thead th:nth-child(8)');
   if (resultHeader) resultHeader.style.display = timedRace ? '' : 'none';
   var head = document.querySelector('#competitiveLeaderboardTable thead tr');
   if (head) {
@@ -1260,6 +1264,7 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var remainder = total % 60;
     return minutes + ':' + String(remainder).padStart(2, '0');
   };
+  var canKickPlayers = this.isHost;
   rows.innerHTML = ordered.map(function(player, index) {
     var time = populationMode ? '—' : (player.finished ? formatTime(player.finishTime) : '—');
     var population = Number(player.population || player.finishPopulation || 0).toLocaleString();
@@ -1268,7 +1273,7 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
     var result = player.didNotFinish ? 'Did not finish' : (player.finished ? 'Finished' : '');
     var resultCell = timedRace ? '<td>' + safeText(result) + '</td>' : '';
-    var kickCell = this.isHost ? '<td><button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button></td>' : '';
+    var kickCell = canKickPlayers ? '<td><button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button></td>' : '';
     return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td>' + resultCell + kickCell + '</tr>';
   }).join('');
   if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
