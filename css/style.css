@@ -948,3 +948,10 @@ nav li {
 .splashMultiplayerButton:hover {
   background-color: #115e59;
 }
+
+#backToMapSelection {
+  display: block;
+  margin: 8px auto 12px;
+  min-width: 90px;
+  padding: 7px 16px;
+}
