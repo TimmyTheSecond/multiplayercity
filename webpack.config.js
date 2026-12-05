@@ -48,7 +48,7 @@ function injectBundleIntoHTML(gitHash) {
     inject: true,
     hash: true,
     template: './index.html',
-    filename: 'home/index.html',
+    filename: 'game/index.html',
     publicPath: '/multiplayercity/'
   });
 }
