@@ -61,6 +61,13 @@ function createChannel(name) {
   return new BroadcastChannel(name);
 }
 
+
+var setAppRoute = function(route) {
+  var base = '/multiplayercity/';
+  var next = base + route.replace(/^\/+|\/+$/g, '');
+  if (window.location.pathname !== next && window.location.pathname !== next + '/') window.history.pushState({}, document.title, next);
+};
+
 var makeCode = function() {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 };
@@ -159,12 +166,16 @@ MultiplayerLobby.prototype._installUI = function() {
   }, this);
   this._updateOptions();
 
+  var currentPath = window.location.pathname.replace(/\/+$/, '');
+  var isMultiplayerRoute = currentPath === '/multiplayercity/multiplayer';
+  var isInviteRoute = currentPath === '/multiplayercity/link';
   var sharedRoomCode = new URLSearchParams(window.location.search).get('room');
   var hashJoinMatch = window.location.hash.match(/^#join=([A-Za-z0-9]{4,6})$/i);
   if (!sharedRoomCode && hashJoinMatch) sharedRoomCode = hashJoinMatch[1];
+  if (isInviteRoute && sharedRoomCode) window.history.replaceState({}, document.title, '/multiplayercity/multiplayer#join=' + encodeURIComponent(sharedRoomCode));
   if (sharedRoomCode) {
     // Remove the invite token immediately so refreshing returns to the clean home URL.
-    window.history.replaceState({}, document.title, window.location.pathname);
+    window.history.replaceState({}, document.title, '/multiplayercity/multiplayer');
     var lobby = this;
     var validJoinCode = /^[A-Za-z0-9]{4,6}$/.test(sharedRoomCode);
     if (validJoinCode) document.getElementById('lobbyCode').value = sharedRoomCode.toUpperCase();
@@ -178,12 +189,20 @@ MultiplayerLobby.prototype._installUI = function() {
       document.getElementById('splash').style.display = 'none';
       document.getElementById('start').style.display = 'none';
       document.getElementById('multiplayerMenu').classList.remove('hidden');
+      setAppRoute('multiplayer');
       document.getElementById('playerName').focus();
       if (validJoinCode) {
         lobby._status('Lobby link opened. Enter your player name and join.');
       } else {
         lobby._status('Invalid join link. Ask the host for a new link.');
       }
+    }, 0);
+  } else if (isMultiplayerRoute || currentPath === '/multiplayercity/multiplayer/lobby') {
+    window.setTimeout(function() {
+      document.getElementById('splash').style.display = 'none';
+      document.getElementById('start').style.display = 'none';
+      document.getElementById('multiplayerMenu').classList.remove('hidden');
+      document.getElementById('playerName').focus();
     }, 0);
   }
 };
@@ -536,6 +555,7 @@ MultiplayerLobby.prototype._broadcastRoster = function() {
 };
 
 MultiplayerLobby.prototype._showLobby = function() {
+  setAppRoute('multiplayer/lobby');
   document.getElementById('multiplayerMenu').classList.add('hidden');
   document.getElementById('invitePanel').classList.add('hidden');
   document.getElementById('lobbyPanel').classList.remove('hidden');
@@ -570,6 +590,7 @@ MultiplayerLobby.prototype.start = function() {
 };
 
 MultiplayerLobby.prototype._launch = function(mapData, cityName, startedAt) {
+  setAppRoute('game');
   this.started = true;
   this.roundEnded = false;
   this.eliminated = false;
@@ -778,7 +799,7 @@ MultiplayerLobby.prototype._copyInviteCode = function() {
 
 MultiplayerLobby.prototype._copyJoinLink = function() {
   if (!this.room) return;
-  var link = 'https://timmythesecond.github.io/multiplayercity/#join=' + encodeURIComponent(this.room);
+  var link = 'https://timmythesecond.github.io/multiplayercity/link/#join=' + encodeURIComponent(this.room);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(link).then(function() {
       this._notify('Join link copied.');
@@ -1611,6 +1632,7 @@ MultiplayerLobby.prototype.leave = function(announce) {
   }
   if (this.cursorLayer && this.cursorLayer.parentNode) this.cursorLayer.parentNode.removeChild(this.cursorLayer);
   document.getElementById('lobbyPanel').classList.add('hidden');
+  setAppRoute('multiplayer');
   document.getElementById('competitiveStatus').classList.add('hidden');
   document.getElementById('disasterSidebar').classList.add('hidden');
   document.getElementById('spectateControls').classList.add('hidden');
