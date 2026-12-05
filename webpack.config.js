@@ -53,6 +53,16 @@ function injectBundleIntoHTML(gitHash) {
   });
 }
 
+function createAppRoute(route) {
+  return new HtmlWebpackPlugin({
+    inject: true,
+    hash: true,
+    template: './index.html',
+    filename: route + '/index.html',
+    publicPath: '/multiplayercity/'
+  });
+}
+
 function createRootRedirect() {
   return new HtmlWebpackPlugin({
     inject: false,
@@ -136,6 +146,10 @@ function commonOptions() {
       copyStaticAssets(),
       injectBundleIntoHTML(buildId),
       createRootRedirect(),
+      createAppRoute('multiplayer'),
+      createAppRoute('multiplayer/lobby'),
+      createAppRoute('game'),
+      createAppRoute('link'),
       injectBuildIdIntoAbout(buildId),
       injectBuildIdIntoNameLicense(buildId),
     ],
