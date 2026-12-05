@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta http-equiv="refresh" content="0; url=/multiplayercity/game">
     <title>Redirecting to Micropolis</title>
     <script>
-      window.location.replace('/multiplayercity/game');
+      // Preserve invitation hashes (for example #join=ABC123) when sending
+      // the site's root URL to the game page.
+      window.location.replace('/multiplayercity/game' + window.location.search + window.location.hash);
     </script>
   </head>
   <body>
