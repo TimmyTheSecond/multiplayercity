@@ -132,6 +132,14 @@ MultiplayerLobby.prototype._installUI = function() {
   document.getElementById('multiplayerForm').addEventListener('change', this._updateOptions.bind(this));
   document.getElementById('multiplayerForm').addEventListener('submit', this._submit.bind(this));
   document.getElementById('leaveLobby').addEventListener('click', this.leave.bind(this));
+  ['lobbyPlayers', 'competitivePlayers', 'competitiveLeaderboardRows'].forEach(function(id) {
+    var container = document.getElementById(id);
+    if (!container) return;
+    container.addEventListener('click', function(event) {
+      var button = event.target.closest('[data-kick-player]');
+      if (button) this.kickPlayer(button.getAttribute('data-kick-player'));
+    }.bind(this));
+  }, this);
   document.getElementById('startLobbyGame').addEventListener('click', this.start.bind(this));
   document.getElementById('invitePlayersButton').addEventListener('click', this.inviteCurrentGame.bind(this));
   document.getElementById('closeInvitePanel').addEventListener('click', function() { document.getElementById('invitePanel').classList.add('hidden'); });
@@ -204,7 +212,7 @@ MultiplayerLobby.prototype._submit = function(event) {
   event.preventDefault();
   var name = document.getElementById('playerName').value.trim();
   if (!name) return this._status('Choose a player name first.');
-  if (/^[\s\u0000-\u001f]+$/.test(name) || name.length > 15) return this._status('Use a name with 1–15 visible characters.');
+  if (!/^[A-Za-z0-9 ]{1,15}$/.test(name)) return this._status('Use 1–15 letters, numbers or spaces only.');
   this.name = name;
   var type = document.querySelector('input[name="matchType"]:checked').value;
   if (type === 'host') {
@@ -261,7 +269,17 @@ MultiplayerLobby.prototype._submit = function(event) {
 };
 
 MultiplayerLobby.prototype._status = function(message) {
-  document.getElementById('lobbyStatus').textContent = message;
+  var status = document.getElementById('lobbyStatus');
+  if (!status) return;
+  status.textContent = message;
+  if (this.statusTimer) window.clearTimeout(this.statusTimer);
+  if (message) {
+    var self = this;
+    this.statusTimer = window.setTimeout(function() {
+      if (status.textContent === message) status.textContent = '';
+      self.statusTimer = null;
+    }, 5000);
+  }
 };
 
 MultiplayerLobby.prototype._createRoom = function() {
@@ -322,10 +340,12 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   if (message.type === 'join' && this.isHost) {
     if (this.started && this.mode === 'versus')
       return this._send({type: 'join-rejected', target: message.id, reason: 'This Competitive game has already started.'});
-    var taken = this.players.some(function(player) { return player.name.toLocaleLowerCase() === String(message.name).trim().toLocaleLowerCase(); });
+    var incomingName = String(message.name || '').trim();
+    if (!/^[A-Za-z0-9 ]{1,15}$/.test(incomingName)) return this._send({type: 'join-rejected', target: message.id, reason: 'Use 1–15 letters, numbers or spaces only.'});
+    var taken = this.players.some(function(player) { return player.name.toLocaleLowerCase() === incomingName.toLocaleLowerCase(); });
     if (taken) return this._send({type: 'join-rejected', target: message.id, reason: 'That player name is already in use.'});
     if (this.players.length >= MAX_PLAYERS) return this._send({type: 'join-rejected', target: message.id, reason: 'This lobby is full (maximum 20 players).'});
-    this.players.push({id: message.id, name: String(message.name).slice(0, 15), color: colorForPlayer(this.players.length), population: 0, score: 0, cityClass: 'VILLAGE'});
+    this.players.push({id: message.id, name: incomingName, color: colorForPlayer(this.players.length), population: 0, score: 0, cityClass: 'VILLAGE'});
     this._broadcastRoster();
     this._renderPlayers();
     this._fillDisasterTargets();
@@ -404,6 +424,14 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this._renderPlayers();
     this._fillDisasterTargets();
     if (!this.started) this._status('Connected. Waiting for the host to start.');
+    return;
+  }
+
+  if (message.type === 'host-left' || (message.type === 'player-kicked' && message.target === this.playerId)) {
+    var exitMessage = message.type === 'host-left' ? 'The host has left. You are being returned to the main menu.' : 'You have been kicked from the lobby by the host.';
+    this._notify(exitMessage);
+    var exitingLobby = this;
+    window.setTimeout(function() { exitingLobby._returnToMainMenu(); }, 5000);
     return;
   }
 
@@ -520,7 +548,8 @@ MultiplayerLobby.prototype._renderPlayers = function() {
   var list = document.getElementById('lobbyPlayers');
   if (!list) return;
   list.innerHTML = this.players.map(function(player) {
-    return '<li><span class="playerSwatch" style="background:' + safeText(player.color) + '"></span>' + safeText(player.name) + (player.id === this.playerId ? ' (you)' : '') + '</li>';
+    var kick = this.isHost && player.id !== this.playerId ? ' <button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button>' : '';
+    return '<li><span class="playerSwatch" style="background:' + safeText(player.color) + '"></span>' + safeText(player.name) + (player.id === this.playerId ? ' (you)' : '') + kick + '</li>';
   }, this).join('');
 };
 
@@ -767,6 +796,7 @@ MultiplayerLobby.prototype._notify = function(message) {
   notice.textContent = message;
   notice.classList.remove('hidden');
   if (this.noticeTimer) window.clearTimeout(this.noticeTimer);
+  if (this.statusTimer) window.clearTimeout(this.statusTimer);
   this.noticeTimer = window.setTimeout(function() { notice.classList.add('hidden'); }, 4200);
 };
 
@@ -1008,7 +1038,8 @@ MultiplayerLobby.prototype._renderStandings = function() {
     var percent = this.goal === 'town' ? Math.min(100, population / GOAL_POPULATION.town * 100) : this.goal === 'city' ? Math.min(100, population / GOAL_POPULATION.city * 100) : this.goal === 'population-target' ? Math.min(100, population / Math.max(1, this.populationTarget || 10000) * 100) : Math.max(0, Math.min(100, population / 10000 * 100));
     var status = player.lastStanding ? ' — Last standing' : (player.finished ? ' — Finished' : (player.eliminated ? ' — Bankrupt' : ''));
     var stat = 'Population ' + population.toLocaleString() + status;
-    return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
+    var kick = this.isHost ? ' <button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button>' : '';
+    return '<div class="standing"><div><strong>' + safeText(player.name) + '</strong> — ' + stat + kick + '</div><div class="progressTrack"><span style="width:' + percent + '%;background:' + safeText(player.color) + '"></span></div></div>';
   }, this).join('');
 };
 
@@ -1190,6 +1221,16 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
   var timedRace = this.timeLimitEnabled && this.goal !== 'population';
   var resultHeader = document.querySelector('#competitiveLeaderboardTable thead th:last-child');
   if (resultHeader) resultHeader.style.display = timedRace ? '' : 'none';
+  var head = document.querySelector('#competitiveLeaderboardTable thead tr');
+  if (head) {
+    var kickHeader = head.querySelector('.multiplayerKickHeader');
+    if (this.isHost && !kickHeader) {
+      kickHeader = document.createElement('th');
+      kickHeader.className = 'multiplayerKickHeader';
+      kickHeader.textContent = 'Host';
+      head.appendChild(kickHeader);
+    } else if (!this.isHost && kickHeader) kickHeader.remove();
+  }
   var ordered = this.players.slice().sort(function(a, b) {
     // A bankrupt/eliminated player must always be placed below every player
     // who remained in the round, regardless of their population or finish time.
@@ -1227,7 +1268,8 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
     var funds = '$' + Number(player.funds || player.finishFunds || 0).toLocaleString();
     var result = player.didNotFinish ? 'Did not finish' : (player.finished ? 'Finished' : '');
     var resultCell = timedRace ? '<td>' + safeText(result) + '</td>' : '';
-    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td>' + resultCell + '</tr>';
+    var kickCell = this.isHost ? '<td><button type="button" class="multiplayerKickButton" data-kick-player="' + safeText(player.id) + '">Kick</button></td>' : '';
+    return '<tr><td>' + (index + 1) + '</td><td>' + safeText(player.name) + '</td><td>' + safeText(time) + '</td><td>' + population + '</td><td>' + cityClass + '</td><td>' + score + '</td><td>' + funds + '</td>' + resultCell + kickCell + '</tr>';
   }).join('');
   if (winner) winner.textContent = winnerName && winnerName !== 'No winner' ? winnerName + ' won!' : 'The Competitive game has ended.';
   panel.classList.remove('hidden');
@@ -1499,11 +1541,51 @@ MultiplayerLobby.prototype._applyDisaster = function(disaster, remote, playerNam
   return result;
 };
 
+MultiplayerLobby.prototype.kickPlayer = function(playerId) {
+  if (!this.isHost || !playerId || playerId === this.playerId) return;
+  var player = this.players.find(function(item) { return item.id === playerId; });
+  if (!player) return;
+  if (!window.confirm('Kick ' + player.name + ' from this multiplayer game?')) return;
+  this._send({type: 'player-kicked', target: playerId, name: player.name});
+  this.players = this.players.filter(function(item) { return item.id !== playerId; });
+  delete this.spectators[playerId];
+  this._broadcastRoster();
+  this._renderPlayers();
+  this._renderStandings();
+  this._refreshSpectateOptions();
+  this._fillDisasterTargets();
+  this._notify(player.name + ' was kicked.');
+  if (this.started && this.mode === 'versus' && !this.roundEnded) {
+    var remaining = this.players.filter(function(item) { return !item.finished && !item.eliminated; });
+    if (remaining.length <= 1) this._announceWinner(remaining.length ? remaining[0].name : 'No winner', 'forfeit', player.name);
+  }
+};
+
+MultiplayerLobby.prototype._returnToMainMenu = function() {
+  this.leave(false);
+  var menu = document.getElementById('multiplayerMenu');
+  var splash = document.getElementById('splash');
+  var start = document.getElementById('start');
+  var leaderboard = document.getElementById('competitiveLeaderboard');
+  var notice = document.getElementById('multiplayerNotice');
+  if (menu) menu.classList.add('hidden');
+  if (splash) splash.style.display = 'block';
+  if (start) start.style.display = 'none';
+  if (leaderboard) leaderboard.classList.add('hidden');
+  if (notice) notice.classList.add('hidden');
+  var competitive = document.getElementById('competitiveStatus');
+  if (competitive) competitive.classList.add('hidden');
+  this.currentCityGame = false;
+};
+
 MultiplayerLobby.prototype.leave = function(announce) {
   announce = announce !== false;
   if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
   this._joinTimeout = null;
-  if (announce && this.channel) this._send({type: 'player-left', id: this.playerId});
+  if (announce && this.channel) {
+    if (this.isHost && this.started) this._send({type: 'host-left', id: this.playerId});
+    this._send({type: 'player-left', id: this.playerId});
+  }
   if (this.spectatingPlayerId) this._send({type: 'spectate-stop', targetPlayer: this.spectatingPlayerId, requester: this.playerId});
   if (this.spectateStateTimer) window.clearInterval(this.spectateStateTimer);
   if (this.channel) this.channel.close();
