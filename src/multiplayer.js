@@ -161,8 +161,16 @@ MultiplayerLobby.prototype._installUI = function() {
   this._updateOptions();
 
   var sharedRoomCode = new URLSearchParams(window.location.search).get('room');
-  var hashJoinMatch = window.location.hash.match(/^#join=([A-Za-z0-9]{4,6})$/i);
-  if (!sharedRoomCode && hashJoinMatch) sharedRoomCode = hashJoinMatch[1];
+  // Accept invite codes on the direct /game/ URL as well as older root links.
+  // URLSearchParams handles additional hash parameters and URL-encoded values.
+  var hashParameters = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  var hashJoinCode = hashParameters.get('join');
+  if (!sharedRoomCode && hashJoinCode) sharedRoomCode = hashJoinCode;
+  // Also tolerate links where the join token is followed by another hash parameter.
+  if (!sharedRoomCode) {
+    var hashJoinMatch = window.location.hash.match(/(?:^#|[&#])join=([A-Za-z0-9]{4,6})(?:[&#]|$)/i);
+    if (hashJoinMatch) sharedRoomCode = hashJoinMatch[1];
+  }
   if (sharedRoomCode) {
     // Remove the invite token immediately so refreshing returns to the clean home URL.
     var lobby = this;
@@ -778,7 +786,7 @@ MultiplayerLobby.prototype._copyInviteCode = function() {
 
 MultiplayerLobby.prototype._copyJoinLink = function() {
   if (!this.room) return;
-  var link = 'https://timmythesecond.github.io/multiplayercity/#join=' + encodeURIComponent(this.room);
+  var link = 'https://timmythesecond.github.io/multiplayercity/game/#join=' + encodeURIComponent(this.room);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(link).then(function() {
       this._notify('Join link copied.');
