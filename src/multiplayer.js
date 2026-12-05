@@ -82,6 +82,8 @@ function MultiplayerLobby(startGame) {
   this.mode = 'cooperate';
   this.goal = 'town';
   this.countdown = null;
+  this.countdownDeadline = null;
+  this.countdownPausedAt = null;
   this.game = null;
   this.cursorLayer = null;
   this.cursorNodes = {};
@@ -549,6 +551,13 @@ MultiplayerLobby.prototype.setCompetitivePause = function(paused, broadcast) {
   if (!this.game || !this.started || this.mode !== 'versus') return;
   paused = !!paused;
 
+  if (paused && this.countdownPausedAt === null) {
+    this.countdownPausedAt = Date.now();
+  } else if (!paused && this.countdownPausedAt !== null) {
+    if (this.countdownDeadline !== null) this.countdownDeadline += Date.now() - this.countdownPausedAt;
+    this.countdownPausedAt = null;
+  }
+
   this.game.isPaused = paused;
   this.game.simulation.setSpeed(paused ? 0 : this.game.defaultSpeed);
 
@@ -567,7 +576,6 @@ MultiplayerLobby.prototype.setCompetitivePause = function(paused, broadcast) {
       overlay.style.display = 'flex';
       overlay.style.alignItems = 'center';
       overlay.style.justifyContent = 'center';
-      overlay.style.pointerEvents = 'auto';
       overlay.style.fontFamily = 'Arial, sans-serif';
       overlay.style.textAlign = 'center';
       overlay.style.padding = '24px';
@@ -580,6 +588,7 @@ MultiplayerLobby.prototype.setCompetitivePause = function(paused, broadcast) {
       overlay.appendChild(message);
       document.body.appendChild(overlay);
     }
+    overlay.style.pointerEvents = this.isHost ? 'none' : 'auto';
   } else if (overlay && overlay.parentNode) {
     overlay.parentNode.removeChild(overlay);
   }
@@ -1363,14 +1372,17 @@ MultiplayerLobby.prototype._startCountdown = function() {
   if (this.countdown) window.clearInterval(this.countdown);
   var self = this;
   var output = document.getElementById('competitiveTimer');
-  var deadline = this.matchStartedAt + this.timeLimit * 1000;
+  this.countdownDeadline = this.matchStartedAt + this.timeLimit * 1000;
+  this.countdownPausedAt = null;
   var update = function() {
-    var remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    if (self.countdownPausedAt !== null) return;
+    var remaining = Math.max(0, Math.ceil((self.countdownDeadline - Date.now()) / 1000));
     var minutes = Math.floor(remaining / 60);
     var seconds = remaining % 60;
     if (output) output.textContent = 'Time left: ' + minutes + ':' + String(seconds).padStart(2, '0');
     if (remaining <= 0) {
       window.clearInterval(self.countdown);
+      self.countdown = null;
       if (self.isHost && !self.roundEnded) {
         if (self.goal === 'population') {
           var winner = self.players.slice().sort(function(a, b) {
