@@ -142,7 +142,6 @@ var handleLoad = function(e) {
     $('#splashPlay').off('click');
     $('#splash').toggle();
     var game = new Game(savedGame, self.tileSet, self.snowTileSet, self.spriteSheet, Simulation.LEVEL_EASY, savedGame.name);
-    window.history.pushState({}, document.title, '/multiplayercity/game');
     window.micropolisGameActive = true;
     window.micropolisHasUnsavedChanges = false;
     self.multiplayerLobby.setGame(game);
@@ -191,7 +190,6 @@ var play = function(e) {
 
   // Launch a new game
   var g = new Game(this.map, this.tileSet, this.snowTileSet, this.spriteSheet, difficulty, name);
-  window.history.pushState({}, document.title, '/multiplayercity/game');
   window.micropolisGameActive = true;
   window.micropolisHasUnsavedChanges = false;
   this.multiplayerLobby.setGame(g);
