@@ -172,7 +172,10 @@ MultiplayerLobby.prototype._installUI = function() {
     if (hashJoinMatch) sharedRoomCode = hashJoinMatch[1];
   }
   if (sharedRoomCode) {
-    // Remove the invite token immediately so refreshing returns to the clean home URL.
+    // Keep the invite code in memory, but canonicalize the address immediately.
+    // This ensures invite links always leave the browser on the clean /game/ URL,
+    // including links copied before this URL format was introduced.
+    window.history.replaceState(null, '', '/multiplayercity/game/');
     var lobby = this;
     var validJoinCode = /^[A-Za-z0-9]{4,6}$/.test(sharedRoomCode);
     if (validJoinCode) document.getElementById('lobbyCode').value = sharedRoomCode.toUpperCase();
@@ -790,7 +793,7 @@ MultiplayerLobby.prototype._copyInviteCode = function() {
 
 MultiplayerLobby.prototype._copyJoinLink = function() {
   if (!this.room) return;
-  var link = 'https://timmythesecond.github.io/multiplayercity/game/#join=' + encodeURIComponent(this.room);
+  var link = 'https://timmythesecond.github.io/multiplayercity/game/?room=' + encodeURIComponent(this.room);
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(link).then(function() {
       this._notify('Join link copied.');
