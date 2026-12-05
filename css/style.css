@@ -482,6 +482,14 @@ nav li {
   background-color: lightgreen;
 }
 
+#splashPlay:hover {
+  background-color: #86d986;
+}
+
+#splashGenerate:hover {
+  background-color: #1c60c5;
+}
+
 #start {
   display: none;
   text-align: center;
