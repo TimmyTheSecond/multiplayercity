@@ -286,6 +286,11 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   var message = event.data || {};
   if (message.sender === this.playerId) return;
 
+  if (message.type === 'competitive-pause' && this.mode === 'versus' && !this.isHost) {
+    this.setCompetitivePause(!!message.paused, false);
+    return;
+  }
+
   if (message.type === 'join' && this.isHost) {
     if (this.started && this.mode === 'versus')
       return this._send({type: 'join-rejected', target: message.id, reason: 'This Competitive game has already started.'});
@@ -539,6 +544,48 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName, startedAt) {
 };
 
 MultiplayerLobby.prototype.setMap = function(map) { this.startMap = map; };
+
+MultiplayerLobby.prototype.setCompetitivePause = function(paused, broadcast) {
+  if (!this.game || !this.started || this.mode !== 'versus') return;
+  paused = !!paused;
+
+  this.game.isPaused = paused;
+  this.game.simulation.setSpeed(paused ? 0 : this.game.defaultSpeed);
+
+  var overlay = document.getElementById('competitiveHostPauseOverlay');
+  if (paused) {
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'competitiveHostPauseOverlay';
+      overlay.style.position = 'fixed';
+      overlay.style.left = '0';
+      overlay.style.top = '0';
+      overlay.style.right = '0';
+      overlay.style.bottom = '0';
+      overlay.style.zIndex = '100000';
+      overlay.style.background = 'rgba(255, 255, 255, 0.72)';
+      overlay.style.display = 'flex';
+      overlay.style.alignItems = 'center';
+      overlay.style.justifyContent = 'center';
+      overlay.style.pointerEvents = 'auto';
+      overlay.style.fontFamily = 'Arial, sans-serif';
+      overlay.style.textAlign = 'center';
+      overlay.style.padding = '24px';
+      var message = document.createElement('div');
+      message.textContent = 'Host has paused the game';
+      message.style.color = '#333';
+      message.style.fontSize = '28px';
+      message.style.fontWeight = '600';
+      message.style.textShadow = '0 1px 2px rgba(255,255,255,0.8)';
+      overlay.appendChild(message);
+      document.body.appendChild(overlay);
+    }
+  } else if (overlay && overlay.parentNode) {
+    overlay.parentNode.removeChild(overlay);
+  }
+
+  if (broadcast && this.isHost) this._send({type: 'competitive-pause', paused: paused});
+};
 
 MultiplayerLobby.prototype._applyPermissions = function() {
   var active = !!(this.started && this.channel);
