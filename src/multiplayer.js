@@ -136,7 +136,8 @@ MultiplayerLobby.prototype._installUI = function() {
   document.getElementById('invitePlayersButton').addEventListener('click', this.inviteCurrentGame.bind(this));
   document.getElementById('closeInvitePanel').addEventListener('click', function() { document.getElementById('invitePanel').classList.add('hidden'); });
   document.getElementById('copyInviteCode').addEventListener('click', this._copyInviteCode.bind(this));
-  document.getElementById('copyLobbyLink').addEventListener('click', this._copyInviteCode.bind(this));
+  document.getElementById('copyLobbyCode').addEventListener('click', this._copyInviteCode.bind(this));
+  document.getElementById('copyLobbyLink').addEventListener('click', this._copyJoinLink.bind(this));
   document.getElementById('spectatePlayerButton').addEventListener('click', this._startSpectating.bind(this));
   document.getElementById('returnToOwnCityButton').addEventListener('click', this._returnToOwnCity.bind(this));
   document.getElementById('returnToHomeButton').addEventListener('click', function() { window.location.reload(); });
@@ -151,14 +152,22 @@ MultiplayerLobby.prototype._installUI = function() {
   this._updateOptions();
 
   var sharedRoomCode = new URLSearchParams(window.location.search).get('room');
-  if (sharedRoomCode && /^[A-Za-z0-9]{4,6}$/.test(sharedRoomCode)) {
-    document.querySelector('input[name="matchType"][value="join"]').checked = true;
-    document.getElementById('lobbyCode').value = sharedRoomCode.toUpperCase();
+  var hashJoinMatch = window.location.hash.match(/^#join=([A-Za-z0-9]{4,6})$/i);
+  if (!sharedRoomCode && hashJoinMatch) sharedRoomCode = hashJoinMatch[1];
+  if (sharedRoomCode) {
+    // Remove the invite token immediately so refreshing returns to the clean home URL.
+    window.history.replaceState({}, document.title, window.location.pathname);
     document.getElementById('splash').style.display = 'none';
     document.getElementById('multiplayerMenu').classList.remove('hidden');
+    document.querySelector('input[name="matchType"][value="join"]').checked = true;
+    if (/^[A-Za-z0-9]{4,6}$/.test(sharedRoomCode)) {
+      document.getElementById('lobbyCode').value = sharedRoomCode.toUpperCase();
+      this._status('Lobby link opened. Enter your player name and join.');
+    } else {
+      this._status('Invalid join link. Ask the host for a new link.');
+    }
     this._updateOptions();
     document.getElementById('playerName').focus();
-    this._status('Lobby link opened. Enter your player name and join.');
   }
 };
 
@@ -726,6 +735,20 @@ MultiplayerLobby.prototype._copyInviteCode = function() {
     navigator.clipboard.writeText(code).then(function() { this._notify('Invite code copied.'); }.bind(this)).catch(function() { this._notify('Your invite code is ' + code + '.'); }.bind(this));
   } else {
     this._notify('Your invite code is ' + code + '.');
+  }
+};
+
+MultiplayerLobby.prototype._copyJoinLink = function() {
+  if (!this.room) return;
+  var link = 'https://timmythesecond.github.io/multiplayercity/#join=' + encodeURIComponent(this.room);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(function() {
+      this._notify('Join link copied.');
+    }.bind(this)).catch(function() {
+      this._notify('Join link: ' + link);
+    }.bind(this));
+  } else {
+    this._notify('Join link: ' + link);
   }
 };
 
