@@ -97,6 +97,15 @@ function SplashScreen(tileSet, snowTileSet, spriteSheet) {
   $('#splashGenerate').click(regenerateMap.bind(this));
   $('#splashPlay').click(acquireNameAndDifficulty.bind(this));
   $('#splashLoad').click(handleLoad.bind(this));
+  $('#backToMapSelection').on('click', function(event) {
+    event.preventDefault();
+    $('#start').hide();
+    $('#splash').show();
+    window.history.pushState({}, document.title, '/multiplayercity/home');
+    $('#splashGenerate').off('click').on('click', regenerateMap.bind(this));
+    $('#splashPlay').off('click').on('click', acquireNameAndDifficulty.bind(this));
+    $('#splashLoad').off('click').on('click', handleLoad.bind(this));
+  }.bind(this));
 
   // Conditionally enable load/save buttons
   $('#saveRequest').prop('disabled', !Storage.canStore);
@@ -133,6 +142,7 @@ var handleLoad = function(e) {
     $('#splashPlay').off('click');
     $('#splash').toggle();
     var game = new Game(savedGame, self.tileSet, self.snowTileSet, self.spriteSheet, Simulation.LEVEL_EASY, savedGame.name);
+    window.history.pushState({}, document.title, '/multiplayercity/game');
     window.micropolisGameActive = true;
     window.micropolisHasUnsavedChanges = false;
     self.multiplayerLobby.setGame(game);
@@ -181,6 +191,7 @@ var play = function(e) {
 
   // Launch a new game
   var g = new Game(this.map, this.tileSet, this.snowTileSet, this.spriteSheet, difficulty, name);
+  window.history.pushState({}, document.title, '/multiplayercity/game');
   window.micropolisGameActive = true;
   window.micropolisHasUnsavedChanges = false;
   this.multiplayerLobby.setGame(g);
