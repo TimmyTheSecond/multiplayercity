@@ -5,7 +5,7 @@
  */
 import * as Messages from './messages.ts';
 
-var MAX_PLAYERS = 20;
+var MAX_PLAYERS = 25;
 var ROOM_PREFIX = 'multiplayercity-room-v1-';
 var COLORS = ['#e63946', '#4361ee', '#2a9d8f', '#f4a261'];
 var colorForPlayer = function(index) {
@@ -344,7 +344,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     if (!/^[A-Za-z0-9 ]{1,15}$/.test(incomingName)) return this._send({type: 'join-rejected', target: message.id, reason: 'Use 1–15 letters, numbers or spaces only.'});
     var taken = this.players.some(function(player) { return player.name.toLocaleLowerCase() === incomingName.toLocaleLowerCase(); });
     if (taken) return this._send({type: 'join-rejected', target: message.id, reason: 'That player name is already in use.'});
-    if (this.players.length >= MAX_PLAYERS) return this._send({type: 'join-rejected', target: message.id, reason: 'This lobby is full (maximum 20 players).'});
+    if (this.players.length >= MAX_PLAYERS) return this._send({type: 'join-rejected', target: message.id, reason: 'This lobby is full (maximum 25 players).'});
     this.players.push({id: message.id, name: incomingName, color: colorForPlayer(this.players.length), population: 0, score: 0, cityClass: 'VILLAGE'});
     this._broadcastRoster();
     this._renderPlayers();
