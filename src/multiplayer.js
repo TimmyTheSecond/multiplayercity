@@ -1232,7 +1232,8 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
       kickHeader = document.createElement('th');
       kickHeader.className = 'multiplayerKickHeader';
       kickHeader.textContent = 'Host';
-      head.appendChild(kickHeader);
+      if (timedRace) head.appendChild(kickHeader);
+      else head.insertBefore(kickHeader, resultHeader);
     } else if (!this.isHost && kickHeader) kickHeader.remove();
   }
   var ordered = this.players.slice().sort(function(a, b) {
