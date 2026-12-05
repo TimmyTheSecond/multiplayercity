@@ -106,7 +106,7 @@ MultiplayerLobby.prototype._installUI = function() {
 
   var launch = document.createElement('button');
   launch.id = 'multiplayerLaunch';
-  launch.className = 'width140 block margin10';
+  launch.className = 'width140 block margin10 splashMultiplayerButton';
   launch.type = 'button';
   launch.textContent = 'Multiplayer';
   var splashButtons = document.getElementById('splashButtons');
@@ -133,6 +133,7 @@ MultiplayerLobby.prototype._installUI = function() {
   document.getElementById('invitePlayersButton').addEventListener('click', this.inviteCurrentGame.bind(this));
   document.getElementById('closeInvitePanel').addEventListener('click', function() { document.getElementById('invitePanel').classList.add('hidden'); });
   document.getElementById('copyInviteCode').addEventListener('click', this._copyInviteCode.bind(this));
+  document.getElementById('copyLobbyLink').addEventListener('click', this._copyLobbyLink.bind(this));
   document.getElementById('spectatePlayerButton').addEventListener('click', this._startSpectating.bind(this));
   document.getElementById('returnToOwnCityButton').addEventListener('click', this._returnToOwnCity.bind(this));
   document.getElementById('returnToHomeButton').addEventListener('click', function() { window.location.reload(); });
@@ -140,6 +141,17 @@ MultiplayerLobby.prototype._installUI = function() {
     button.addEventListener('click', this._sendDisaster.bind(this, button.getAttribute('data-disaster')));
   }, this);
   this._updateOptions();
+
+  var sharedRoomCode = new URLSearchParams(window.location.search).get('room');
+  if (sharedRoomCode && /^[A-Za-z0-9]{4,6}$/.test(sharedRoomCode)) {
+    document.querySelector('input[name="matchType"][value="join"]').checked = true;
+    document.getElementById('lobbyCode').value = sharedRoomCode.toUpperCase();
+    document.getElementById('splash').style.display = 'none';
+    document.getElementById('multiplayerMenu').classList.remove('hidden');
+    this._updateOptions();
+    document.getElementById('playerName').focus();
+    this._status('Lobby link opened. Enter your player name and join.');
+  }
 };
 
 MultiplayerLobby.prototype._updateOptions = function() {
@@ -632,6 +644,34 @@ MultiplayerLobby.prototype.inviteCurrentGame = function() {
 MultiplayerLobby.prototype._showInvitePanel = function() {
   document.getElementById('inviteCodeDisplay').textContent = this.room;
   document.getElementById('invitePanel').classList.remove('hidden');
+};
+
+MultiplayerLobby.prototype._copyLobbyLink = function() {
+  if (!this.room) return;
+  var inviteUrl = new URL(window.location.href);
+  inviteUrl.searchParams.set('room', this.room);
+  inviteUrl.hash = '';
+  var link = inviteUrl.toString();
+  var self = this;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(function() {
+      self._notify('Lobby link copied. Anyone with the link can join.');
+    }).catch(function() {
+      self._notify('Copy failed. Lobby code: ' + self.room);
+    });
+    return;
+  }
+  var field = document.createElement('textarea');
+  field.value = link;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.appendChild(field);
+  field.select();
+  var copied = false;
+  try { copied = document.execCommand('copy'); } catch (error) {}
+  document.body.removeChild(field);
+  this._notify(copied ? 'Lobby link copied. Anyone with the link can join.' : 'Copy failed. Lobby code: ' + this.room);
 };
 
 MultiplayerLobby.prototype._copyInviteCode = function() {
