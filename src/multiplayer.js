@@ -592,6 +592,7 @@ MultiplayerLobby.prototype._applyPermissions = function() {
   var guest = active && !this.isHost;
   var cooperative = active && this.mode === 'cooperate';
   var restrictGuestControls = guest && !cooperative;
+  var restrictGuestBudget = restrictGuestControls && this.mode !== 'versus';
   var budget = document.getElementById('budgetRequest');
   var settings = document.getElementById('settingsRequest');
   var pause = document.getElementById('pauseRequest');
@@ -603,9 +604,9 @@ MultiplayerLobby.prototype._applyPermissions = function() {
     save.title = competitive ? 'Saving is disabled in Competitive matches.' : '';
   }
   if (budget) {
-    budget.disabled = restrictGuestControls;
+    budget.disabled = restrictGuestBudget;
     budget.removeAttribute('aria-disabled');
-    budget.title = restrictGuestControls ? 'Only the host can edit the budget.' : '';
+    budget.title = restrictGuestBudget ? 'Only the host can edit the budget.' : '';
   }
   if (settings) {
     settings.disabled = restrictGuestControls;
