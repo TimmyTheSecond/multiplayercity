@@ -136,10 +136,8 @@ function Game(gameMap, tileSet, snowTileSet, spriteSheet, difficulty, name) {
     return [budgetData];
   }.bind(this));
   this.handleBudgetRequest = function() {
-    if (this._isMultiplayerGuest() && !this._isCooperativeGame() && !this.simNeededBudget) {
-      this._notifyPermissionDenied('Only the host can edit the budget.');
-      return;
-    }
+    // In Competitive, each player edits only their own city's budget.
+    // Budget changes are not broadcast to other players.
     openBudgetWindow.call(this);
   }.bind(this);
 
@@ -627,6 +625,10 @@ Game.prototype.handlePause = function() {
     this.simulation.setSpeed(Simulation.SPEED_PAUSED);
   else
     this.simulation.setSpeed(this.defaultSpeed);
+
+  if (this._isVersusGame() && this.multiplayerLobby && this.multiplayerLobby.isHost) {
+    this.multiplayerLobby.setCompetitivePause(this.isPaused, true);
+  }
 };
 
 
