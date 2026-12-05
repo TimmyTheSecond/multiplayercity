@@ -48,6 +48,15 @@ function injectBundleIntoHTML(gitHash) {
     inject: true,
     hash: true,
     template: './index.html',
+    filename: 'home/index.html',
+    publicPath: '/multiplayercity/'
+  });
+}
+
+function createRootRedirect() {
+  return new HtmlWebpackPlugin({
+    inject: false,
+    template: './redirect.html',
     filename: 'index.html'
   });
 }
@@ -126,6 +135,7 @@ function commonOptions() {
       cleanUpLeftovers(),
       copyStaticAssets(),
       injectBundleIntoHTML(buildId),
+      createRootRedirect(),
       injectBuildIdIntoAbout(buildId),
       injectBuildIdIntoNameLicense(buildId),
     ],
