@@ -1028,23 +1028,35 @@ MultiplayerLobby.prototype._checkGoal = function(message) {
 MultiplayerLobby.prototype._checkLastStanding = function() {
   if (!this.isHost || this.roundEnded) return;
   var active = this.players.filter(function(player) { return !player.finished && !player.eliminated; });
-  if (this.timeLimitEnabled && active.length > 0) return;
-  if (this.timeLimitEnabled && active.length === 0) {
-    this._announceWinner('', 'time-limit', '');
-    return;
-  }
-  if (active.length <= 1) {
-    if (active.length === 1) {
-      active[0].lastStanding = true;
-      active[0].status = 'Last place';
+
+  // First to a population: with a timer, keep the match running until the
+  // timer expires or every player has finished. Without a timer, keep it
+  // running until only one player remains unfinished.
+  if (this.goal === 'population-target') {
+    if (this.timeLimitEnabled) {
+      if (active.length === 0) this._announceWinner('', 'time-limit', '');
+      return;
     }
-    var finishers = this.players.filter(function(player) { return player.finished && Number.isFinite(Number(player.finishTime)); });
-    finishers.sort(function(a, b) { return Number(a.finishTime) - Number(b.finishTime); });
-    var winningTime = finishers.length ? Number(finishers[0].finishTime) : null;
-    var winners = winningTime === null ? [] : finishers.filter(function(player) { return Number(player.finishTime) === winningTime; });
-    var winnerName = winners.length === 1 ? winners[0].name : winners.length > 1 ? (winners.length > 2 ? 'Multiple people came first' : winners[0].name + ' and ' + winners[1].name) : 'No winner';
-    this._announceWinner(winnerName, 'last-player', '');
+    if (active.length > 1) return;
+  } else {
+    if (this.timeLimitEnabled && active.length > 0) return;
+    if (this.timeLimitEnabled && active.length === 0) {
+      this._announceWinner('', 'time-limit', '');
+      return;
+    }
+    if (active.length > 1) return;
   }
+
+  if (active.length === 1) {
+    active[0].lastStanding = true;
+    active[0].status = 'Last place';
+  }
+  var finishers = this.players.filter(function(player) { return player.finished && Number.isFinite(Number(player.finishTime)); });
+  finishers.sort(function(a, b) { return Number(a.finishTime) - Number(b.finishTime); });
+  var winningTime = finishers.length ? Number(finishers[0].finishTime) : null;
+  var winners = winningTime === null ? [] : finishers.filter(function(player) { return Number(player.finishTime) === winningTime; });
+  var winnerName = winners.length === 1 ? winners[0].name : winners.length > 1 ? (winners.length > 2 ? 'Multiple people came first' : winners[0].name + ' and ' + winners[1].name) : 'No winner';
+  this._announceWinner(winnerName, this.timeLimitEnabled ? 'time-limit' : 'last-player', '');
 };
 
 MultiplayerLobby.prototype._announceWinner = function(name, reason, loser) {
