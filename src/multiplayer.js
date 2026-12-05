@@ -81,6 +81,7 @@ function MultiplayerLobby(startGame) {
   this.started = false;
   this.mode = 'cooperate';
   this.goal = 'town';
+  this.disastersEnabled = true;
   this.countdown = null;
   this.countdownDeadline = null;
   this.countdownPausedAt = null;
@@ -177,6 +178,7 @@ MultiplayerLobby.prototype._updateOptions = function() {
   document.getElementById('populationTargetRow').classList.toggle('hidden', !population || populationRule !== 'target');
   document.getElementById('goalTimeLimitOptions').classList.toggle('hidden', !timedRace);
   document.getElementById('goalTimeLimitInputRow').classList.toggle('hidden', !timedRace || !document.getElementById('goalTimeLimitEnabled').checked);
+  document.getElementById('competitiveDisastersRow').classList.toggle('hidden', !versus);
   document.getElementById('startMultiplayer').textContent = joining ? 'Join lobby' : 'Create lobby';
 };
 
@@ -189,6 +191,7 @@ MultiplayerLobby.prototype._submit = function(event) {
   var type = document.querySelector('input[name="matchType"]:checked').value;
   if (type === 'host') {
     this.mode = document.querySelector('input[name="multiplayerMode"]:checked').value;
+    this.disastersEnabled = this.mode !== 'versus' || document.getElementById('competitiveDisastersEnabled').checked;
     this.goal = document.querySelector('input[name="versusGoal"]:checked').value;
     this.timeLimit = 10 * 60;
     this.timeLimitEnabled = false;
@@ -373,6 +376,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this.players = message.players || [];
     this.mode = message.mode || this.mode;
     this.goal = message.goal || this.goal;
+    if (message.disastersEnabled !== undefined) this.disastersEnabled = !!message.disastersEnabled;
     if (!this.isHost && !this._joinConfirmed) {
       this._joinConfirmed = true;
       if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
@@ -411,6 +415,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     this.mode = message.mode;
     this.goal = message.goal;
     this.timeLimit = message.timeLimit;
+    this.disastersEnabled = message.disastersEnabled !== false;
     this.timeLimitEnabled = !!message.timeLimitEnabled;
     this.populationTarget = Number(message.populationTarget) || 10000;
     this._launch(message.map, message.cityName, message.startedAt);
@@ -471,7 +476,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
     return;
   }
 
-  if (message.type === 'disaster' && message.target === this.playerId && this.mode === 'versus' && message.sender !== this.playerId) this._applyDisaster(message.disaster, false);
+  if (message.type === 'disaster' && message.target === this.playerId && this.mode === 'versus' && this.disastersEnabled && message.sender !== this.playerId) this._applyDisaster(message.disaster, false);
   if (message.type === 'competitive-complete' && this.mode === 'versus') {
     this.players = message.players || this.players;
     this._renderStandings();
@@ -481,7 +486,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   if (message.type === 'winner') this._endRound(message.name, message.reason, message.loser);
 };
 MultiplayerLobby.prototype._broadcastRoster = function() {
-  this._send({type: 'roster', players: this.players, mode: this.mode, goal: this.goal});
+  this._send({type: 'roster', players: this.players, mode: this.mode, goal: this.goal, disastersEnabled: this.disastersEnabled});
 };
 
 MultiplayerLobby.prototype._showLobby = function() {
@@ -503,13 +508,17 @@ MultiplayerLobby.prototype._renderPlayers = function() {
 
 MultiplayerLobby.prototype.start = function() {
   if (!this.isHost || this.started) return;
+  if (!Array.isArray(this.players) || this.players.length < 2) {
+    this._status('At least two players must be in the lobby before the game can start.');
+    return;
+  }
   this.started = true;
   this.roundEnded = false;
   this.eliminated = false;
   var saveData = {};
   this.startMap.save(saveData);
   this.matchStartedAt = Date.now();
-  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, timeLimitEnabled: this.timeLimitEnabled, populationTarget: this.populationTarget, startedAt: this.matchStartedAt, cityName: 'Shared City', map: saveData});
+  this._send({type: 'game-start', mode: this.mode, goal: this.goal, timeLimit: this.timeLimit, timeLimitEnabled: this.timeLimitEnabled, populationTarget: this.populationTarget, disastersEnabled: this.disastersEnabled, startedAt: this.matchStartedAt, cityName: 'Shared City', map: saveData});
   this._launch(saveData, 'Shared City', this.matchStartedAt);
 };
 
@@ -784,7 +793,7 @@ MultiplayerLobby.prototype._attachGame = function(game) {
     });
     if (this.cursorLayer) this.cursorLayer.classList.add('cooperative');
   }
-  document.getElementById('disasterSidebar').classList.toggle('hidden', this.mode !== 'versus');
+  document.getElementById('disasterSidebar').classList.toggle('hidden', this.mode !== 'versus' || !this.disastersEnabled);
   document.getElementById('competitiveStatus').classList.toggle('hidden', this.mode !== 'versus');
   this._fillDisasterTargets();
   this._applyPermissions();
@@ -1400,7 +1409,7 @@ MultiplayerLobby.prototype._fillDisasterTargets = function() {
 };
 
 MultiplayerLobby.prototype._sendDisaster = function(disaster) {
-  if (!this.game || this.mode !== 'versus' || this.roundEnded || this.eliminated) return;
+  if (!this.game || this.mode !== 'versus' || !this.disastersEnabled || this.roundEnded || this.eliminated) return;
   var target = document.getElementById('disasterTarget').value;
   var opponent = this.players.find(function(player) { return player.id === target && player.id !== this.playerId && !player.finished && !player.eliminated; }, this);
   if (!target || !opponent) return this._notify('Choose an opponent. You cannot target your own city.');
