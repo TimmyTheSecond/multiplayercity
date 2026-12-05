@@ -428,6 +428,9 @@ MultiplayerLobby.prototype._onMessage = function(event) {
       this._joinConfirmed = true;
       if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
       this._joinTimeout = null;
+      // Once the invite has successfully connected, remove the join token
+      // and leave the browser on the clean game URL.
+      window.history.replaceState(null, '', '/multiplayercity/game/');
       this._showLobby();
     }
     this._renderPlayers();
