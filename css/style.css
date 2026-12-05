@@ -918,3 +918,25 @@ nav li {
   left: 5px;
   bottom: 5px;
 }
+
+
+/* Main menu action buttons */
+#splashIssues {
+  background-color: #d97706;
+  color: white;
+  font-weight: 600;
+}
+
+#splashIssues:hover {
+  background-color: #b45309;
+}
+
+.splashMultiplayerButton {
+  background-color: #0f766e;
+  color: white;
+  font-weight: 600;
+}
+
+.splashMultiplayerButton:hover {
+  background-color: #115e59;
+}
