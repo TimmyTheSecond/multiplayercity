@@ -1150,6 +1150,11 @@ MultiplayerLobby.prototype._showFinalLeaderboard = function(winnerName) {
   var resultHeader = document.querySelector('#competitiveLeaderboardTable thead th:last-child');
   if (resultHeader) resultHeader.style.display = timedRace ? '' : 'none';
   var ordered = this.players.slice().sort(function(a, b) {
+    // A bankrupt/eliminated player must always be placed below every player
+    // who remained in the round, regardless of their population or finish time.
+    var aBankrupt = !!(a.eliminated || a.bankrupt || a.status === 'Bankrupt');
+    var bBankrupt = !!(b.eliminated || b.bankrupt || b.status === 'Bankrupt');
+    if (aBankrupt !== bBankrupt) return aBankrupt ? 1 : -1;
     if (timedRace) {
       if (!!a.finished !== !!b.finished) return a.finished ? -1 : 1;
       if (a.finished && b.finished) return Number(a.finishTime || 0) - Number(b.finishTime || 0);
