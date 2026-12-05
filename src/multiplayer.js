@@ -139,6 +139,11 @@ MultiplayerLobby.prototype._installUI = function() {
   document.getElementById('spectatePlayerButton').addEventListener('click', this._startSpectating.bind(this));
   document.getElementById('returnToOwnCityButton').addEventListener('click', this._returnToOwnCity.bind(this));
   document.getElementById('returnToHomeButton').addEventListener('click', function() { window.location.reload(); });
+  document.getElementById('endCompetitiveRound').addEventListener('click', function() {
+    if (!this.isHost || !this.started || this.mode !== 'versus' || this.roundEnded) return;
+    if (!window.confirm('End this Competitive round now?')) return;
+    this._announceWinner('', 'host-ended', '');
+  }.bind(this));
   document.querySelectorAll('.disasterAction').forEach(function(button) {
     button.addEventListener('click', this._sendDisaster.bind(this, button.getAttribute('data-disaster')));
   }, this);
@@ -542,6 +547,8 @@ MultiplayerLobby.prototype._launch = function(mapData, cityName, startedAt) {
   this._placeInviteButton();
   var inviteButton = document.getElementById('invitePlayersButton');
   if (inviteButton) inviteButton.classList.toggle('hidden', this.mode !== 'cooperate' || !this.isHost);
+  var endRoundButton = document.getElementById('endCompetitiveRound');
+  if (endRoundButton) endRoundButton.classList.toggle('hidden', this.mode !== 'versus' || !this.isHost);
   this._status(this.mode === 'cooperate' ? 'Co-op city: shared map, player cursors, and building actions are synchronized between lobby members.' : 'Competitive game: progress updates are shared with the lobby.');
 };
 
@@ -1056,7 +1063,7 @@ MultiplayerLobby.prototype._announceWinner = function(name, reason, loser) {
       if (player.winner) player.status = 'Winner';
     });
     name = populationWinners.length > 2 ? 'Multiple people came first' : populationWinners.map(function(player) { return player.name; }).join(' and ') || 'No winner';
-  } else if (reason === 'last-player' || reason === 'forfeit' || reason === 'time-limit') {
+  } else if (reason === 'last-player' || reason === 'forfeit' || reason === 'time-limit' || reason === 'host-ended') {
     if (reason === 'time-limit') {
       this.players.forEach(function(player) {
         if (!player.finished) {
@@ -1118,11 +1125,14 @@ MultiplayerLobby.prototype._endRound = function(name, reason, loser) {
   var result = document.getElementById('multiplayerResult');
   if (result) {
     var text = name && name !== 'No winner' ? name + ' won!' : 'The Competitive game has ended.';
+    if (reason === 'host-ended') text = 'The host ended the round early.' + (name && name !== 'No winner' ? ' ' + name + ' won!' : '');
     if (reason === 'bankruptcy' && loser) text = loser + ' went bankrupt. ' + text;
     else if (reason === 'forfeit' && loser) text = loser + ' left the Competitive game. ' + text;
     result.textContent = text;
     result.classList.remove('hidden');
   }
+  var endRoundButton = document.getElementById('endCompetitiveRound');
+  if (endRoundButton) endRoundButton.classList.add('hidden');
   this._showSpectateControls();
   this._showFinalLeaderboard(name);
   if (name === this.name && loser !== this.name) this._notify('You win! ' + (reason === 'forfeit' ? 'Your opponent left.' : ''));
