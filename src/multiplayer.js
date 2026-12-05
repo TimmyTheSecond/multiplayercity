@@ -440,6 +440,7 @@ MultiplayerLobby.prototype._onMessage = function(event) {
   }
 
   if (message.type === 'host-left' || (message.type === 'player-kicked' && message.target === this.playerId)) {
+    this._status('');
     var exitMessage = message.type === 'host-left' ? 'The host has left. You are being returned to the main menu.' : 'You have been kicked from the lobby by the host.';
     this._notify(exitMessage);
     window.setTimeout(function() { window.location.reload(); }, 5000);
@@ -1600,9 +1601,15 @@ MultiplayerLobby.prototype.leave = function(announce) {
   if (this._joinTimeout) window.clearTimeout(this._joinTimeout);
   this._joinTimeout = null;
   if (announce && this.channel) {
-    if (this.isHost && this.started) this._send({type: 'host-left', id: this.playerId});
-    this._send({type: 'player-left', id: this.playerId});
+    if (this.isHost) {
+      // A lobby belongs to its host even before the game starts. Tell everyone
+      // to leave so the old lobby-created status and room are cleared.
+      this._send({type: 'host-left', id: this.playerId});
+    } else {
+      this._send({type: 'player-left', id: this.playerId});
+    }
   }
+  if (this.isHost) this._status('');
   if (this.spectatingPlayerId) this._send({type: 'spectate-stop', targetPlayer: this.spectatingPlayerId, requester: this.playerId});
   if (this.spectateStateTimer) window.clearInterval(this.spectateStateTimer);
   if (this.channel) this.channel.close();
