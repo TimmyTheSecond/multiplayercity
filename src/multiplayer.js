@@ -288,7 +288,7 @@ MultiplayerLobby.prototype._createRoom = function() {
   this.players = [{id: this.playerId, name: this.name, color: colorForPlayer(0), population: 0, score: 0, cityClass: 'VILLAGE'}];
   this._openChannel();
   this._showLobby();
-  this._status('Lobby created. Share code ' + this.room + ' with up to 19 friends online.');
+  this._status('Lobby created. Share code ' + this.room + ' with up to 24 friends online.');
 };
 
 MultiplayerLobby.prototype._joinRoom = function(code) {
