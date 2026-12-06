@@ -101,7 +101,7 @@ function SplashScreen(tileSet, snowTileSet, spriteSheet) {
     event.preventDefault();
     $('#start').hide();
     $('#splash').show();
-    window.history.pushState({}, document.title, '/multiplayercity/home');
+    window.history.pushState({}, document.title, '/multiplayercity/game/');
     $('#splashGenerate').off('click').on('click', regenerateMap.bind(this));
     $('#splashPlay').off('click').on('click', acquireNameAndDifficulty.bind(this));
     $('#splashLoad').off('click').on('click', handleLoad.bind(this));
