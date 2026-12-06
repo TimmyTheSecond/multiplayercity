@@ -98,3 +98,5 @@ export default {
     return room.fetch(request);
   }
 };
+
+// Trigger a coordinated multiplayer Worker deployment.
