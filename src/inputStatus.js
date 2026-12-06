@@ -79,7 +79,17 @@ var canvasID = '#' + GameCanvas.DEFAULT_ID;
 var toolOutputID = '#toolOutput';
 
 
+var isTextEntryTarget = function(target) {
+  if (!target) return false;
+  var tagName = target.tagName && target.tagName.toLowerCase();
+  return tagName === 'input' || tagName === 'textarea' || tagName === 'select' || target.isContentEditable;
+};
+
+
 var keyDownHandler = function(e) {
+  // Do not let the game's WASD/arrow-key controls intercept typing in forms.
+  if (isTextEntryTarget(e.target)) return;
+
   var handled = false;
 
   switch (e.keyCode) {
@@ -118,6 +128,8 @@ var keyDownHandler = function(e) {
 
 
 var keyUpHandler = function(e) {
+  if (isTextEntryTarget(e.target)) return;
+
   switch (e.keyCode) {
     case 38:
     case 87:
