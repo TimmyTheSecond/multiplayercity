@@ -809,7 +809,6 @@ var tick = function() {
     // Run the sim
     if (!this._isMultiplayerReadOnly() && !(this.multiplayerLobby && this.multiplayerLobby.started && this.multiplayerLobby.mode === 'cooperate' && !this.multiplayerLobby.isHost)) {
       this.simulation.simTick();
-      window.micropolisHasUnsavedChanges = true;
     }
   }
 
