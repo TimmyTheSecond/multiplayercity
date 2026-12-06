@@ -244,20 +244,33 @@ var canvasClickHandler = function(e) {
 
 
 var toolButtonHandler = function(e) {
-  // Remove highlight from last tool button
-  $('.selected').each(function() {
+  // Resolve the actual button so clicks on its icon or label behave identically.
+  var button = $(e.target).closest('.toolButton');
+  if (!button.length)
+    return;
+
+  // Clicking the active tool again toggles it off.
+  if (button.hasClass('selected')) {
+    this.clearTool();
+    $(toolOutputID).html('Tools');
+    e.preventDefault();
+    return;
+  }
+
+  // Remove highlight from the previously selected tool.
+  $('.toolButton.selected').each(function() {
     $(this).removeClass('selected');
     $(this).addClass('unselected');
   });
 
-  // Add highlight
-  $(e.target).removeClass('unselected');
-  $(e.target).addClass('selected');
+  // Select the newly clicked tool.
+  button.removeClass('unselected');
+  button.addClass('selected');
 
-  this.toolName = $(e.target).attr('data-tool');
-  this.toolWidth = $(e.target).attr('data-size');
+  this.toolName = button.attr('data-tool');
+  this.toolWidth = button.attr('data-size');
   this.currentTool = this.gameTools[this.toolName];
-  this.toolColour = $(e.target).attr('data-colour');
+  this.toolColour = button.attr('data-colour');
   $(toolOutputID).html('Tools');
 
   if (this.toolName !== 'query') {
@@ -286,10 +299,26 @@ InputStatus.prototype.clearTool = function() {
     $(this.canvasID).addClass('pointer');
   }
 
+  // Remove active canvas listeners as well as the selection. This prevents
+  // clicks after deselection from trying to use a null currentTool.
+  $(this.canvasID).off('mousemove', this.mouseMoveHandler);
+  $(this.canvasID).off('mousedown', this.mouseDownHandler);
+  $(this.canvasID).off('mouseup', this.mouseUpHandler);
+  $(this.canvasID).off('click', this.canvasClickHandler);
+
+  this._dragging = false;
+  this._lastDragX = -1;
+  this._lastDragY = -1;
+  this.mouseX = -1;
+  this.mouseY = -1;
+  this.toolName = null;
   this.currentTool = null;
   this.toolWidth = 0;
   this.toolColour = '';
-  $('.selected').removeClass('selected');
+  $('.toolButton.selected').each(function() {
+    $(this).removeClass('selected');
+    $(this).addClass('unselected');
+  });
 };
 
 
