@@ -100,3 +100,4 @@ export default {
 };
 
 // Trigger a coordinated multiplayer Worker deployment.
+// Deployment refresh requested.
