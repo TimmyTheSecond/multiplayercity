@@ -306,10 +306,8 @@ InputStatus.prototype.speedChangeHandler = function(e) {
 
 
 InputStatus.prototype.clearTool = function() {
-  if (this.toolName === 'query') {
-    $(this.canvasID).removeClass('helpPointer');
-    $(this.canvasID).addClass('pointer');
-  }
+  // With no active tool, the map is not an interactive click target.
+  $(this.canvasID).removeClass('pointer helpPointer');
 
   // Remove active canvas listeners as well as the selection. This prevents
   // clicks after deselection from trying to use a null currentTool.
