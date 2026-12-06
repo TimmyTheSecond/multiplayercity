@@ -318,7 +318,7 @@ MultiplayerLobby.prototype._joinRoom = function(code) {
     if (self._joinConfirmed) return;
     self.leave(false);
     self._status('Invalid link. No active lobby was found for that code.');
-  }, 2500);
+  }, 5000);
 };
 
 MultiplayerLobby.prototype._openChannel = function() {
