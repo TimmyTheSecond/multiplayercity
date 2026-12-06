@@ -44,25 +44,34 @@ var makeResizeListener = function(tileSet, spriteSheet) {
 
 
 function SplashScreen(tileSet, snowTileSet, spriteSheet) {
-  window.micropolisGameActive = false;
-  window.micropolisHasUnsavedChanges = false;
+  // Initialize navigation state only once. Recreating the splash screen must
+  // not accidentally clear the unsaved-changes flag for an active game.
+  if (typeof window.micropolisGameActive === 'undefined')
+    window.micropolisGameActive = false;
+  if (typeof window.micropolisHasUnsavedChanges === 'undefined')
+    window.micropolisHasUnsavedChanges = false;
 
+  // Use a delegated, namespaced handler so the home navigation warning stays
+  // attached even if the title element is recreated by the interface.
+  $(document).off('click.micropolisUnsavedNavigation', '#title');
+  $(document).on('click.micropolisUnsavedNavigation', '#title', function(e) {
+    e.preventDefault();
+    if (!window.micropolisGameActive) return;
+
+    if (window.micropolisHasUnsavedChanges &&
+        !window.confirm('Warning: unsaved changes, please save before exiting!')) {
+      return;
+    }
+
+    window.micropolisGameActive = false;
+    window.micropolisHasUnsavedChanges = false;
+    window.location.href = './';
+  });
+  $('#title').css('cursor', 'pointer').attr('title', 'Return to the home screen');
+
+  // Install the browser navigation warning once per page.
   if (!window.micropolisNavigationWarningsInstalled) {
     window.micropolisNavigationWarningsInstalled = true;
-
-    $('#title').css('cursor', 'pointer').attr('title', 'Return to the home screen').on('click', function(e) {
-      e.preventDefault();
-      if (!window.micropolisGameActive) return;
-
-      if (window.micropolisHasUnsavedChanges && !window.confirm('Warning: unsaved changes, please save before exiting!')) {
-        return;
-      }
-
-      window.micropolisGameActive = false;
-      window.micropolisHasUnsavedChanges = false;
-      window.location.href = './';
-    });
-
     window.addEventListener('beforeunload', function(e) {
       if (!window.micropolisGameActive || !window.micropolisHasUnsavedChanges) return;
       e.preventDefault();
