@@ -548,12 +548,16 @@ GameCanvas.prototype._paintTiles = function(ctx, paintData) {
     // Loop over the common area that we painted last time. Compare the current value against what was there last time
     for (y = 0; y < yBound; y++) {
       for (x = 0; x < xBound; x++) {
-        index  = y * xBound + x;
-        if (lastPaintedTiles[index] === paintData[index])
+        // The previous and current tile buffers can have different row
+        // widths after browser zoom or a viewport resize. Use each buffer's
+        // own stride; using xBound for both shifts rows and leaves stale tiles.
+        var previousIndex = y * this._lastPaintedWidth + x;
+        var currentIndex = y * width + x;
+        if (lastPaintedTiles[previousIndex] === paintData[currentIndex])
           continue;
 
         // Tile is different: repaint
-        this._paintOne(ctx, paintData[index], x, y);
+        this._paintOne(ctx, paintData[currentIndex], x, y);
       }
     }
 
