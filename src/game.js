@@ -640,13 +640,16 @@ Game.prototype.handleInput = function() {
   if (!this.dialogOpen) {
     // Handle keyboard movement
 
-    if (this.inputStatus.left)
+    // Handle horizontal and vertical movement independently so two
+    // held directions combine into diagonal map movement.
+    if (this.inputStatus.left && !this.inputStatus.right)
       this.gameCanvas.moveWest();
-    else if (this.inputStatus.up)
-      this.gameCanvas.moveNorth();
-    else if (this.inputStatus.right)
+    else if (this.inputStatus.right && !this.inputStatus.left)
       this.gameCanvas.moveEast();
-    else if (this.inputStatus.down)
+
+    if (this.inputStatus.up && !this.inputStatus.down)
+      this.gameCanvas.moveNorth();
+    else if (this.inputStatus.down && !this.inputStatus.up)
       this.gameCanvas.moveSouth();
   }
 
