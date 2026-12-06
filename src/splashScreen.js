@@ -69,16 +69,16 @@ function SplashScreen(tileSet, snowTileSet, spriteSheet) {
   });
   $('#title').css('cursor', 'pointer').attr('title', 'Return to the home screen');
 
-  // Install the browser navigation warning once per page.
-  if (!window.micropolisNavigationWarningsInstalled) {
-    window.micropolisNavigationWarningsInstalled = true;
-    window.addEventListener('beforeunload', function(e) {
-      if (!window.micropolisGameActive || !window.micropolisHasUnsavedChanges) return;
-      e.preventDefault();
-      e.returnValue = 'Warning: unsaved changes, please save before exiting!';
-      return e.returnValue;
-    });
-  }
+  // Warn before refreshing, closing, or navigating away from an edited game.
+  // Assigning onbeforeunload directly also ensures the handler is present when
+  // the splash screen is recreated during the lifetime of the page.
+  window.onbeforeunload = function(e) {
+    if (!window.micropolisGameActive || !window.micropolisHasUnsavedChanges) return;
+    e.preventDefault();
+    // Modern browsers display their own confirmation text for beforeunload.
+    e.returnValue = '';
+    return '';
+  };
   // We don't launch the game if the screen is too small, however, we should retain the right to do so
   // should the situation change...
   if ($('#tooSmall').is(':visible')) {
